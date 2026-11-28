@@ -53,9 +53,11 @@
     "report:noncanonical-emails:prod": "tsx scripts/backfill/report-noncanonical-emails.ts --target=prod",
     "report:staff-dashboard:prod": "tsx scripts/backfill/report-staff-dashboard.ts --target=prod",
     "report:drive-ids:prod": "tsx scripts/backfill/report-observation-drive-ids.ts",
+    "report:drive-exposure:prod": "tsx scripts/backfill/report-drive-exposure.ts",
     "drive:authorize": "tsx scripts/drive-auth/authorize-drive.ts",
     "drive:transfer": "tsx scripts/drive-auth/transfer-drive-ownership.ts",
     "drive:migrate": "tsx scripts/drive-auth/move-to-shared-drive.ts",
+    "drive:lock-members": "tsx scripts/drive-auth/lock-shared-drive-members.ts",
     "prepare": "husky"
   },
   "devDependencies": {
@@ -65,7 +67,7 @@
     "@types/node": "^22.20.5",
     "dotenv": "^18.0.10",
     "eslint": "^9.39.5",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-react": "^7.37.5",
@@ -78,13 +80,13 @@
     "google-auth-library": "^11.3.4",
     "googleapis": "^189.0.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.1",
+    "lint-staged": "^17.6.3",
     "prettier": "~3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "~8.72.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "lint-staged": {
     "*.{ts,tsx}": [
@@ -106,7 +108,7 @@
       "@tootallnate/once": "^3.0.1",
       "protobufjs": "^7.6.5",
       "@protobufjs/utf8": "^1.1.1",
-      "hono": "^4.13.19",
+      "hono": "^4.13.23",
       "ws@7": "^7.5.11",
       "ws@8": "^8.21.0",
       "fast-uri": "^3.1.9",
