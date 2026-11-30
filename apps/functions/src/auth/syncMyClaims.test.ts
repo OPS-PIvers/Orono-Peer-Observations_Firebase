@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   /** Per-read overrides for the staff doc, consumed in order before staffData. */
   staffReads: [] as (Record<string, unknown> | undefined)[],
   setClaims: undefined as ReturnType<typeof vi.fn> | undefined,
+  /** The caller's Auth user record (getUser). */
+  user: undefined as Record<string, unknown> | undefined,
   updateStaff: undefined as ((patch: Record<string, unknown>) => Promise<void>) | undefined,
   addAuditLog: undefined as ((entry: Record<string, unknown>) => Promise<void>) | undefined,
 }));
@@ -23,7 +25,10 @@ vi.mock('firebase-admin/app', () => ({
 }));
 
 vi.mock('firebase-admin/auth', () => ({
-  getAuth: () => ({ setCustomUserClaims: state.setClaims }),
+  getAuth: () => ({
+    setCustomUserClaims: state.setClaims,
+    getUser: () => Promise.resolve(state.user),
+  }),
 }));
 
 vi.mock('firebase-admin/firestore', () => ({
@@ -49,6 +54,14 @@ const run = (req: Partial<CallableRequest>) =>
   (syncMyClaims as unknown as { run: (r: unknown) => Promise<unknown> }).run(req);
 
 function authedRequest(email: string, uid = 'uid-1'): Partial<CallableRequest> {
+  // The Auth account behind a real Google sign-in: its Google identity
+  // asserts the account's email.
+  state.user = {
+    uid,
+    email,
+    emailVerified: true,
+    providerData: [{ providerId: 'google.com', email }],
+  };
   return {
     auth: {
       uid,
@@ -161,6 +174,36 @@ describe('syncMyClaims', () => {
     expect(state.updateStaff).not.toHaveBeenCalled();
   });
 
+  // The account email can be changed (and verified through the emailed
+  // link) independently of the linked Google identity, so a Google token's
+  // verified email alone doesn't show Google asserted it.
+  it.each([
+    [
+      'a Google identity for another address',
+      [{ providerId: 'google.com', email: 'me@gmail.com' }],
+    ],
+    ['no Google identity at all', []],
+  ])('refuses an account with %s holding a staff email', async (_who, providerData) => {
+    state.staffData = { role: 'full-access', hasAdminAccess: true };
+    const req = authedRequest('unclaimed@orono.k12.mn.us', 'attacker');
+    state.user = { ...state.user, providerData };
+    await expect(run(req)).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(state.setClaims).not.toHaveBeenCalled();
+    expect(state.updateStaff).not.toHaveBeenCalled();
+  });
+
+  it('refuses a token whose email the Auth account no longer holds', async () => {
+    state.staffData = { role: 'full-access', hasAdminAccess: true };
+    const req = authedRequest('unclaimed@orono.k12.mn.us', 'attacker');
+    state.user = {
+      ...state.user,
+      email: 'me@orono.k12.mn.us',
+      providerData: [{ providerId: 'google.com', email: 'me@orono.k12.mn.us' }],
+    };
+    await expect(run(req)).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(state.setClaims).not.toHaveBeenCalled();
+  });
+
   it('lower-cases the token email before the domain check', async () => {
     state.staffData = { role: 'teacher' };
     await expect(run(authedRequest('Mixed.Case@ORONO.K12.MN.US'))).resolves.toBeTruthy();
@@ -179,7 +222,7 @@ describe('syncMyClaims', () => {
         uid: 'uid-1',
         token: {
           email_verified: true,
-          firebase: { sign_in_provider: 'google.com' },
+          firebase: { sign_in_provider: 'custom' },
           email: 'principal@orono.k12.mn.us',
           demoEditBy: 'viewer@orono.k12.mn.us',
         },
@@ -223,7 +266,7 @@ describe('syncMyClaims', () => {
         uid: 'uid-1',
         token: {
           email_verified: true,
-          firebase: { sign_in_provider: 'google.com' },
+          firebase: { sign_in_provider: 'custom' },
           email: 'demo.admin@orono.k12.mn.us',
           demoEditBy: 'viewer@orono.k12.mn.us',
         },

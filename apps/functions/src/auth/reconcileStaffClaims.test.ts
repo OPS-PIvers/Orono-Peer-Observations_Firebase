@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
     email?: string;
     customClaims?: Record<string, unknown>;
     emailVerified?: boolean;
-    providerData?: { providerId: string }[];
+    providerData?: { providerId: string; email?: string }[];
   }[],
   setClaims: undefined as ReturnType<typeof vi.fn> | undefined,
 }));
@@ -22,12 +22,13 @@ vi.mock('firebase-admin/app', () => ({
 
 vi.mock('firebase-admin/auth', () => ({
   getAuth: () => ({
-    // Users default to a verified Google sign-in, like real staff accounts.
+    // Users default to a verified Google sign-in whose Google identity
+    // asserts the account's email, like real staff accounts.
     listUsers: () =>
       Promise.resolve({
         users: state.users.map((u) => ({
           emailVerified: true,
-          providerData: [{ providerId: 'google.com' }],
+          providerData: [{ providerId: 'google.com', email: u.email }],
           ...u,
         })),
         pageToken: undefined,
@@ -67,6 +68,12 @@ describe('reconcileAllStaffClaims', () => {
   it.each([
     ['an unverified email', { emailVerified: false }],
     ['a password account', { providerData: [{ providerId: 'password' }] }],
+    // Email changed (and verified) after signing in with another Google identity.
+    [
+      'a Google identity for another address',
+      { providerData: [{ providerId: 'google.com', email: 'me@gmail.com' }] },
+    ],
+    ['an account with no Google identity', { providerData: [] }],
   ])('gives no claims to %s holding a staff address', async (_who, extra) => {
     state.staff.set('boss@orono.k12.mn.us', { role: 'full-access', isActive: true });
     state.users = [
@@ -75,6 +82,20 @@ describe('reconcileAllStaffClaims', () => {
         email: 'boss@orono.k12.mn.us',
         customClaims: { role: 'full-access', hasSpecialAccess: true, isAdmin: true },
         ...extra,
+      },
+    ];
+    await reconcileAllStaffClaims();
+    expect(state.setClaims).toHaveBeenCalledWith('attacker', NONE);
+  });
+
+  it("clears a binding issued to an account whose Google identity isn't its email", async () => {
+    state.staff.set('t@orono.k12.mn.us', { role: 'teacher', isActive: true });
+    state.users = [
+      {
+        uid: 'attacker',
+        email: 't@orono.k12.mn.us',
+        customClaims: { ...NONE, role: 'teacher', claimsEmail: 't@orono.k12.mn.us' },
+        providerData: [{ providerId: 'google.com', email: 'me@gmail.com' }],
       },
     ];
     await reconcileAllStaffClaims();
@@ -146,7 +167,33 @@ describe('reconcileAllStaffClaims', () => {
     expect(state.setClaims).toHaveBeenCalledWith('u1', NONE);
   });
 
-  it('leaves matching and claimless no-access users untouched', async () => {
+  it('leaves matching, bound users untouched', async () => {
+    state.staff.set('t@orono.k12.mn.us', { role: 'teacher', isActive: true });
+    state.users = [
+      {
+        uid: 'u1',
+        email: 't@orono.k12.mn.us',
+        customClaims: {
+          role: 'teacher',
+          hasSpecialAccess: false,
+          isAdmin: false,
+          claimsEmail: 't@orono.k12.mn.us',
+        },
+      },
+      {
+        uid: 'u2',
+        email: 'nobody@orono.k12.mn.us',
+        customClaims: { ...NONE, claimsEmail: 'nobody@orono.k12.mn.us' },
+      },
+    ];
+    const result = await reconcileAllStaffClaims();
+    expect(state.setClaims).not.toHaveBeenCalled();
+    expect(result).toEqual({ checked: 2, fixed: 0, failed: 0 });
+  });
+
+  // A Google sign-in's email only counts with the binding, so a trusted
+  // account's claims are bound even when they grant nothing special.
+  it('binds matching or absent claims that lack claimsEmail', async () => {
     state.staff.set('t@orono.k12.mn.us', { role: 'teacher', isActive: true });
     state.users = [
       {
@@ -156,9 +203,17 @@ describe('reconcileAllStaffClaims', () => {
       },
       { uid: 'u2', email: 'nobody@orono.k12.mn.us' },
     ];
-    const result = await reconcileAllStaffClaims();
-    expect(state.setClaims).not.toHaveBeenCalled();
-    expect(result).toEqual({ checked: 2, fixed: 0, failed: 0 });
+    await reconcileAllStaffClaims();
+    expect(state.setClaims).toHaveBeenCalledWith('u1', {
+      role: 'teacher',
+      hasSpecialAccess: false,
+      isAdmin: false,
+      claimsEmail: 't@orono.k12.mn.us',
+    });
+    expect(state.setClaims).toHaveBeenCalledWith('u2', {
+      ...NONE,
+      claimsEmail: 'nobody@orono.k12.mn.us',
+    });
   });
 
   it('binds matching privileged claims that lack claimsEmail', async () => {
@@ -178,7 +233,12 @@ describe('reconcileAllStaffClaims', () => {
       {
         uid: 'u1',
         email: 'm@orono.k12.mn.us',
-        customClaims: { role: 'teacher', hasSpecialAccess: false, isAdmin: false },
+        customClaims: {
+          role: 'teacher',
+          hasSpecialAccess: false,
+          isAdmin: false,
+          claimsEmail: 'm@orono.k12.mn.us',
+        },
       },
     ];
     await reconcileAllStaffClaims();

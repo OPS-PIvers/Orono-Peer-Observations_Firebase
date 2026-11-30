@@ -83,12 +83,17 @@ beforeEach(() => {
   state.sendTemplatedEmail = vi.fn().mockResolvedValue(true);
   state.roleDoc = undefined;
   // Stored claims that match no staff doc, so every test exercises the write.
-  state.getUserByEmail = vi.fn().mockResolvedValue({
-    uid: 'uid-1',
-    emailVerified: true,
-    providerData: [{ providerId: 'google.com' }],
-    customClaims: { role: 'stale-role', hasSpecialAccess: true, isAdmin: true },
-  });
+  // The account holding the address, signed in with the Google identity
+  // that asserts it.
+  state.getUserByEmail = vi.fn((email: unknown) =>
+    Promise.resolve({
+      uid: 'uid-1',
+      email,
+      emailVerified: true,
+      providerData: [{ providerId: 'google.com', email }],
+      customClaims: { role: 'stale-role', hasSpecialAccess: true, isAdmin: true },
+    }),
+  );
 });
 
 describe('onStaffWritten — claim sync', () => {
@@ -98,6 +103,16 @@ describe('onStaffWritten — claim sync', () => {
       'a password-only account',
       { emailVerified: true, providerData: [{ providerId: 'password' }] },
     ],
+    // Email changed (and verified) after signing in with another Google identity.
+    [
+      'a Google identity for another address',
+      {
+        email: 'pe@orono.k12.mn.us',
+        emailVerified: true,
+        providerData: [{ providerId: 'google.com', email: 'me@gmail.com' }],
+      },
+    ],
+    ['no Google identity', { email: 'pe@orono.k12.mn.us', emailVerified: true, providerData: [] }],
   ])('never pushes claims onto an auth user with %s', async (_who, user) => {
     state.getUserByEmail = vi.fn().mockResolvedValue({ uid: 'attacker', ...user });
     await invoke(
@@ -276,8 +291,9 @@ describe('onStaffWritten — no-op writes', () => {
   it('skips the Auth write when stored claims already match the live doc', async () => {
     state.getUserByEmail = vi.fn().mockResolvedValue({
       uid: 'uid-1',
+      email: 't@orono.k12.mn.us',
       emailVerified: true,
-      providerData: [{ providerId: 'google.com' }],
+      providerData: [{ providerId: 'google.com', email: 't@orono.k12.mn.us' }],
       customClaims: { role: 'teacher', hasSpecialAccess: false, isAdmin: false },
     });
     await invoke(
@@ -293,8 +309,9 @@ describe('onStaffWritten — no-op writes', () => {
   it('still writes when stale stored claims differ from the live doc', async () => {
     state.getUserByEmail = vi.fn().mockResolvedValue({
       uid: 'uid-1',
+      email: 't@orono.k12.mn.us',
       emailVerified: true,
-      providerData: [{ providerId: 'google.com' }],
+      providerData: [{ providerId: 'google.com', email: 't@orono.k12.mn.us' }],
       customClaims: { role: 'full-access', hasSpecialAccess: true, isAdmin: true },
     });
     await invoke(

@@ -42,16 +42,22 @@ service cloud.firestore {
     }
 
     // The token email identifies the caller only when it is verified and
-    // the sign-in provider is Google (Workspace asserts the address) or a
-    // server-minted custom token (View As + Edit, dev sign-in), which only a
-    // service account can create. An account that set an unclaimed roster
-    // address as its email — unverified, or via a password/anonymous/other
-    // provider — must not pass as that staff member. Mirrors hasTrustedEmail
-    // in functions/src/lib/callable.ts.
+    // either the session is a server-minted custom token (View As + Edit,
+    // dev sign-in), which only a service account can create, or it is a
+    // Google sign-in whose email the server has checked is the address the
+    // linked Google identity asserts. The token's email comes from the Auth
+    // account, not from Google, and a signed-in user can change it to any
+    // address whose mailbox confirms the change (email_verified stays true),
+    // so the Google provider alone proves nothing. The server records the
+    // check as claimsEmail (syncMyClaims / onStaffWritten / reconcile only
+    // set it when the account's Google identity carries that same address).
+    // Mirrors hasTrustedEmail in functions/src/lib/callable.ts.
     function hasTrustedEmail() {
       return request.auth.token.get('email_verified', false) == true
         && request.auth.token.get('firebase', {}).get('sign_in_provider', '')
-             in ['google.com', 'custom'];
+             in ['google.com', 'custom']
+        && (request.auth.token.firebase.sign_in_provider == 'custom'
+            || request.auth.token.get('claimsEmail', null) == request.auth.token.email);
     }
 
     // Every rule that keys on the token email goes through this (directly or

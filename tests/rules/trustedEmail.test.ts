@@ -10,8 +10,10 @@ import { claims, setupTestEnv } from './harness.js';
 
 /**
  * The token email is user-changeable. An account that sets an unclaimed
- * roster address as its email (unverified, or via a provider other than
- * Google) must not pass as that staff member anywhere in the rules.
+ * roster address as its email (unverified, via a provider other than
+ * Google, or verified through the email-change link on a Google account
+ * whose Google identity is another address) must not pass as that staff
+ * member anywhere in the rules.
  */
 
 let testEnv: RulesTestEnvironment;
@@ -49,6 +51,11 @@ const untrusted = [
   ['a password-provider email', claims.passwordDistrict(VICTIM)],
   ['an unverified custom-token email', claims.unverifiedCustom(VICTIM)],
   ['an anonymous-provider email', claims.anonymousDistrict(VICTIM)],
+  ['a verified Google-session email the server never bound', claims.googleUnasserted(VICTIM)],
+  [
+    "a verified Google-session email bound to the account's old address",
+    claims.googleUnasserted(VICTIM, 'attacker@orono.k12.mn.us'),
+  ],
 ] as const;
 
 describe('untrusted token email', () => {

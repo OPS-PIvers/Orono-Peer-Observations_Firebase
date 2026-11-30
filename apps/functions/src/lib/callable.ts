@@ -23,20 +23,41 @@ import { claimsForStaff } from '../auth/staffClaims.js';
  */
 const TRUSTED_SIGN_IN_PROVIDERS: readonly string[] = ['google.com', 'custom'];
 
+function signInProvider(token: Record<string, unknown>): unknown {
+  return (token['firebase'] as { sign_in_provider?: unknown } | undefined)?.sign_in_provider;
+}
+
 /**
- * Whether the token's email is a proven identity: verified, and from a
- * trusted provider. A self-assigned or unverified email (e.g. an account
- * that changed its email to an unclaimed roster address) is not, so it must
- * never be used to look up a staff doc, mint claims or authorize anything.
- * Mirrors hasTrustedEmail in firestore.rules / storage.rules.
+ * A verified email on a token from a trusted provider. Not yet proof of
+ * identity for a Google sign-in: the token email comes from the Auth
+ * account, which a signed-in user can change (and verify) to any address
+ * whose mailbox confirms it, independently of the linked Google identity.
+ * Only syncMyClaims, which checks the Auth user record itself, uses this
+ * alone; everything else uses hasTrustedEmail.
  */
-export function hasTrustedEmail(token: Record<string, unknown> | null | undefined): boolean {
+export function hasVerifiedProviderEmail(
+  token: Record<string, unknown> | null | undefined,
+): boolean {
   if (!token) return false;
   if (typeof token['email'] !== 'string' || token['email'] === '') return false;
   if (token['email_verified'] !== true) return false;
-  const firebase = token['firebase'] as { sign_in_provider?: unknown } | undefined;
-  const provider = firebase?.sign_in_provider;
+  const provider = signInProvider(token);
   return typeof provider === 'string' && TRUSTED_SIGN_IN_PROVIDERS.includes(provider);
+}
+
+/**
+ * Whether the token's email is a proven identity: verified, and either a
+ * server-minted custom token or a Google sign-in whose email the server has
+ * checked is the one its Google identity asserts (recorded as
+ * CLAIMS_EMAIL_CLAIM, which is only issued to such accounts — see
+ * isTrustedAuthUser). A self-assigned email (e.g. an account that changed
+ * its email to an unclaimed roster address) is not, so it must never be
+ * used to look up a staff doc, mint claims or authorize anything.
+ * Mirrors hasTrustedEmail in firestore.rules / storage.rules.
+ */
+export function hasTrustedEmail(token: Record<string, unknown> | null | undefined): boolean {
+  if (!token || !hasVerifiedProviderEmail(token)) return false;
+  return signInProvider(token) === 'custom' || claimsBoundToToken({ token });
 }
 
 /** A demo-edit session: someone driving this account via View As + Edit. */
@@ -85,7 +106,9 @@ export function claimsBoundToToken(
  * Every callable goes through this instead of firebase-functions' onCall.
  *
  * A signed-in caller without a trusted email (hasTrustedEmail) is refused
- * first, whatever the callable's options.
+ * first. Only `verifiesIdentity` (syncMyClaims, which issues the binding
+ * hasTrustedEmail checks, after checking the Auth user record itself)
+ * relaxes this to hasVerifiedProviderEmail.
  *
  * Demo-edit sessions are refused unless the callable opts in with
  * `allowDemoEdit` — and those that do must themselves confine the session
@@ -102,15 +125,20 @@ export function claimsBoundToToken(
  * role claims no longer belong to its email (see isArchivedCaller).
  */
 export function onCall<T = unknown>(
-  opts: CallableOptions & { allowDemoEdit?: boolean; allowArchived?: boolean },
+  opts: CallableOptions & {
+    allowDemoEdit?: boolean;
+    allowArchived?: boolean;
+    verifiesIdentity?: boolean;
+  },
   handler: (request: CallableRequest<T>) => unknown,
 ) {
-  const { allowDemoEdit = false, allowArchived = false, ...rest } = opts;
+  const { allowDemoEdit = false, allowArchived = false, verifiesIdentity = false, ...rest } = opts;
+  const trusted = verifiesIdentity ? hasVerifiedProviderEmail : hasTrustedEmail;
   return baseOnCall<T>(rest, (request: CallableRequest<T>) => {
     // Every callable authorizes on the token email (or claims minted from
-    // it), so a signed-in caller whose email isn't verified by a trusted
-    // provider is refused outright.
-    if (request.auth && !hasTrustedEmail(request.auth.token)) {
+    // it), so a signed-in caller whose email isn't a proven identity is
+    // refused outright.
+    if (request.auth && !trusted(request.auth.token)) {
       throw new HttpsError(
         'permission-denied',
         'Sign in with your district Google account to continue.',
