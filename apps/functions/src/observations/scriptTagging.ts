@@ -13,6 +13,7 @@ import {
   canUseGeminiFeature,
   COLLECTIONS,
   OBSERVATION_STATUS,
+  isObservationDocId,
   observationAccessFor,
   resolveGeminiFeature,
   resolveScriptAutoTagControls,
@@ -304,6 +305,9 @@ export async function loadTaggingContext(
   auth: { token: Record<string, unknown> } | null | undefined,
   scope: TagScope = 'assigned',
 ): Promise<TaggingContext> {
+  if (!isObservationDocId(observationId)) {
+    throw new HttpsError('invalid-argument', 'Invalid observation id');
+  }
   const obsRef = db.doc(`${COLLECTIONS.observations}/${observationId}`);
   const obsSnap = await obsRef.get();
   if (!obsSnap.exists) throw new HttpsError('not-found', 'Observation not found');

@@ -107,20 +107,18 @@ export class ForeignDriveObjectError extends Error {
 }
 
 /**
- * Whether Drive metadata describes this observation's folder: a folder
- * directly under the observations parent, or one the app created for this
- * observation (named `<observed name> — <observationId>` by
- * ensureObservationFolder) that sits elsewhere, e.g. one the Shared Drive
- * move skipped. The second case keeps those observations' recordings and
- * PDF working.
+ * Whether Drive metadata describes this observation's own folder: a folder
+ * the app created for it, named `<observed name> — <observationId>` by
+ * ensureObservationFolder. The folder may sit directly under the observations
+ * parent or elsewhere (e.g. one the Shared Drive move skipped). Sitting under
+ * the parent is not enough on its own: every observation's folder does, so
+ * that alone would let a document naming another observation's folder pass.
  */
 function isObservationFolder(
   meta: { mimeType?: string | null; parents?: string[] | null; name?: string | null },
-  parentFolderId: string,
   observationId: string,
 ): boolean {
   if (meta.mimeType !== FOLDER_MIME_TYPE) return false;
-  if (meta.parents?.includes(parentFolderId)) return true;
   return !!observationId && (meta.name ?? '').endsWith(` — ${observationId}`);
 }
 
@@ -144,7 +142,7 @@ export async function assertObservationFolder(args: {
     fields: 'mimeType, parents, name',
     supportsAllDrives: true,
   });
-  if (!isObservationFolder(meta.data, parentFolderId, observationId)) {
+  if (!isObservationFolder(meta.data, observationId)) {
     logger.error("assertObservationFolder: not this observation's folder", {
       folderId,
       observationId,
@@ -257,7 +255,7 @@ export async function ensureObservationFolder(args: {
       });
       if (
         !existing.data.trashed &&
-        isObservationFolder(existing.data, args.parentFolderId, args.observationId)
+        isObservationFolder(existing.data, args.observationId)
       ) {
         return args.existingFolderId;
       }
@@ -266,7 +264,7 @@ export async function ensureObservationFolder(args: {
       // give the observation a fresh folder, so nothing is shared or
       // uploaded there.
       if (!existing.data.trashed) {
-        logger.error('ensureObservationFolder: existing folder is not under the parent folder', {
+        logger.error('ensureObservationFolder: existing folder is not this observation folder', {
           observationId: args.observationId,
           folderId: args.existingFolderId,
           parents: existing.data.parents,

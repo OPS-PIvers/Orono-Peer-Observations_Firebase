@@ -3,6 +3,7 @@ import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import {
   COLLECTIONS,
   OBSERVATION_STATUS,
+  isObservationDocId,
   observationAccessFor,
   type AudioRecordingMeta,
 } from '@ops/shared';
@@ -37,6 +38,10 @@ export async function loadObservation(
   db: Firestore,
   observationId: string,
 ): Promise<{ ref: DocumentReference; obs: RecordingObservation }> {
+  // A `/` would resolve to a document in a subcollection, not an observation.
+  if (!isObservationDocId(observationId)) {
+    throw new HttpsError('invalid-argument', 'Invalid observation id');
+  }
   const ref = db.doc(`${COLLECTIONS.observations}/${observationId}`);
   const snap = await ref.get();
   if (!snap.exists) throw new HttpsError('not-found', 'Observation not found');

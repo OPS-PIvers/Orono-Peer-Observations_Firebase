@@ -5,7 +5,7 @@ import { defineString } from 'firebase-functions/params';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
-import { COLLECTIONS } from '@ops/shared';
+import { COLLECTIONS, isObservationDocId } from '@ops/shared';
 import {
   DRIVE_SECRETS,
   DRIVE_SERVICE_ACCOUNT,
@@ -80,6 +80,10 @@ export const getAudio = onRequest(
     const audioFileId = typeof audioFileIdRaw === 'string' ? audioFileIdRaw : '';
     if (!observationId || !audioFileId) {
       res.status(400).send('Missing observationId or audioFileId');
+      return;
+    }
+    if (!isObservationDocId(observationId)) {
+      res.status(400).send('Invalid observationId');
       return;
     }
 

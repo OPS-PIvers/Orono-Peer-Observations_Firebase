@@ -4,7 +4,12 @@ import { defineString } from 'firebase-functions/params';
 import { logger } from 'firebase-functions';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import { canEditObservationContent, COLLECTIONS, type Observation } from '@ops/shared';
+import {
+  canEditObservationContent,
+  COLLECTIONS,
+  isObservationDocId,
+  type Observation,
+} from '@ops/shared';
 import {
   DRIVE_SECRETS,
   DRIVE_SERVICE_ACCOUNT,
@@ -83,7 +88,13 @@ export const uploadEvidenceFile = onCall(
     const { observationId, componentId, fileName, mimeType, base64Data } = (request.data ??
       {}) as UploadEvidenceRequest;
 
-    if (!observationId || !componentId || !fileName || !mimeType || !base64Data) {
+    if (
+      !isObservationDocId(observationId) ||
+      !componentId ||
+      !fileName ||
+      !mimeType ||
+      !base64Data
+    ) {
       throw new HttpsError('invalid-argument', 'Missing required fields');
     }
 
