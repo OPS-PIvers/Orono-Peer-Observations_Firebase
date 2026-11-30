@@ -7,19 +7,27 @@ import { boundClaims, claimsForStaff, type StaffClaims } from './staffClaims.js'
 const MAX_ATTEMPTS = 5;
 
 /**
- * Whether an Auth user is really the owner of its email: verified, and backed
- * by a Google identity. getUserByEmail/listUsers return any account holding
- * the address, so claims must never be pushed onto an account that merely set
- * a roster address as its (unverified) email. A verified account with no
- * linked provider at all can only have been created server-side (Admin SDK),
- * so it counts. Mirrors hasTrustedEmail (lib/callable.ts) for ID tokens.
+ * Whether an Auth user is really the owner of its email: verified, and its
+ * linked Google identity asserts that same address. getUserByEmail/listUsers
+ * return any account holding the address, and a signed-in user can change
+ * (and verify) the account email independently of its Google identity, so
+ * claims — and the CLAIMS_EMAIL_CLAIM binding hasTrustedEmail relies on —
+ * must never be pushed onto an account whose Google identity is someone
+ * else's. An account with no Google identity doesn't count either: unlinking
+ * the provider leaves an existing Google session signed in.
  */
 export function isTrustedAuthUser(
-  user: Pick<UserRecord, 'emailVerified' | 'providerData'>,
+  user: Pick<UserRecord, 'email' | 'emailVerified' | 'providerData'>,
 ): boolean {
+  const email = user.email?.toLowerCase();
   return (
     user.emailVerified &&
-    (user.providerData.length === 0 || user.providerData.some((p) => p.providerId === 'google.com'))
+    !!email &&
+    user.providerData.some(
+      // Typed as a string, but absent when the provider shares no email.
+      (p) =>
+        p.providerId === 'google.com' && (p.email as string | undefined)?.toLowerCase() === email,
+    )
   );
 }
 

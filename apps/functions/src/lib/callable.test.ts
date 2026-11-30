@@ -38,6 +38,7 @@ const demoAuth = {
     email_verified: true,
     firebase: { sign_in_provider: 'google.com' },
     email: 'admin@orono.k12.mn.us',
+    claimsEmail: 'admin@orono.k12.mn.us',
     demoEditBy: 'viewer@orono.k12.mn.us',
   },
 };
@@ -46,6 +47,7 @@ const normalAuth = {
     email_verified: true,
     firebase: { sign_in_provider: 'google.com' },
     email: 'admin@orono.k12.mn.us',
+    claimsEmail: 'admin@orono.k12.mn.us',
   },
 };
 
@@ -84,6 +86,33 @@ describe('onCall wrapper', () => {
     ]) {
       expect(() => fn({ auth: { token } })).toThrow(/district Google account/);
     }
+  });
+
+  // The token email of a Google sign-in comes from the Auth account, which
+  // can be changed (and verified) to an address the Google identity never
+  // asserted. Only the server-issued binding (claimsEmail) vouches for it.
+  it('refuses a Google sign-in whose email the server never bound', () => {
+    const fn = onCall(
+      { allowDemoEdit: true, allowArchived: true },
+      () => 'ran',
+    ) as unknown as Handler;
+    const google = {
+      email: 'victim@orono.k12.mn.us',
+      email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    };
+    for (const token of [google, { ...google, claimsEmail: 'attacker@orono.k12.mn.us' }]) {
+      expect(() => fn({ auth: { token } })).toThrow(/district Google account/);
+    }
+    // syncMyClaims (verifiesIdentity) checks the Auth user record itself.
+    const sync = onCall(
+      { allowDemoEdit: true, allowArchived: true, verifiesIdentity: true },
+      () => 'ran',
+    ) as unknown as Handler;
+    expect(sync({ auth: { token: google } })).toBe('ran');
+    expect(() =>
+      sync({ auth: { token: { ...google, firebase: { sign_in_provider: 'password' } } } }),
+    ).toThrow(/district Google account/);
   });
 
   it('accepts a verified server-minted custom token', () => {
@@ -143,6 +172,7 @@ describe('onCall wrapper', () => {
         email_verified: true,
         firebase: { sign_in_provider: 'google.com' },
         email: 'Gone@orono.k12.mn.us',
+        claimsEmail: 'gone@orono.k12.mn.us',
         role: 'full-access',
         isAdmin: true,
       },
@@ -170,6 +200,7 @@ describe('onCall wrapper', () => {
               email_verified: true,
               firebase: { sign_in_provider: 'google.com' },
               email: `${email}@orono.k12.mn.us`,
+              claimsEmail: `${email}@orono.k12.mn.us`,
             },
           },
         }),
@@ -265,7 +296,7 @@ describe('onCall wrapper', () => {
     ).rejects.toMatchObject({ code: 'permission-denied' });
     expect(handler).not.toHaveBeenCalled();
     // A plain-role token whose claims are a step behind the doc is not refused.
-    await expect(fn({ auth: { token: { ...verified, email, role: 'teacher' } } })).resolves.toBe(
+    await expect(fn({ auth: { token: { ...verified, email, claimsEmail: email, role: 'teacher' } } })).resolves.toBe(
       'ran',
     );
   });
@@ -280,6 +311,7 @@ describe('onCall wrapper', () => {
             email_verified: true,
             firebase: { sign_in_provider: 'google.com' },
             email: 'gone@orono.k12.mn.us',
+            claimsEmail: 'gone@orono.k12.mn.us',
           },
         },
       }),
