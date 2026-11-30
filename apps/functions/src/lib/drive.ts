@@ -264,7 +264,7 @@ export async function ensureObservationFolder(args: {
       // give the observation a fresh folder, so nothing is shared or
       // uploaded there.
       if (!existing.data.trashed) {
-        logger.error('ensureObservationFolder: existing folder is not under the parent folder', {
+        logger.error('ensureObservationFolder: existing folder is not this observation folder', {
           observationId: args.observationId,
           folderId: args.existingFolderId,
           parents: existing.data.parents,

@@ -138,14 +138,18 @@ async function main(): Promise<void> {
       console.log(`folder trashed: ${summary}`);
       continue;
     }
+    // The Functions only accept a folder named `<name> — <observationId>`, so
+    // an under-parent folder without that suffix would also get a fresh folder.
+    const named = m.mimeType === FOLDER_MIME && m.name.endsWith(` — ${doc.id}`);
+    if (!named) {
+      console.log(`folder name lacks " — ${doc.id}" (would get a fresh folder): ${summary}`);
+    }
     if (m.mimeType !== FOLDER_MIME || !m.parents.includes(parent)) {
       counts.outside++;
       const key =
         m.mimeType !== FOLDER_MIME
           ? `(not a folder: ${m.mimeType})`
           : m.parents.join(',') || '(no parents)';
-      // The Functions still accept a folder named for this observation.
-      const named = m.mimeType === FOLDER_MIME && m.name.endsWith(` — ${doc.id}`);
       byLegacyParent.set(key, [
         ...(byLegacyParent.get(key) ?? []),
         `${summary} name-ok:${named ? 'y' : 'N (would get a fresh folder)'}`,

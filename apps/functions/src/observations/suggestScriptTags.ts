@@ -14,6 +14,7 @@ import {
   DEMO_EDIT_CLAIM,
   autoTagUsesFullRubric,
   clampScriptAutoTagOptions,
+  isObservationDocId,
   parseAutoTagConfidence,
   parseScriptAutoTagOptions,
   type AiModel,
@@ -137,7 +138,7 @@ export const suggestScriptTags = onCall(
       options: rawOptions,
       reason: rawReason,
     } = (request.data ?? {}) as SuggestScriptTagsRequest;
-    if (!observationId) {
+    if (!isObservationDocId(observationId)) {
       throw new HttpsError('invalid-argument', 'observationId required');
     }
     const reason = parseRerunReason(rawReason);
