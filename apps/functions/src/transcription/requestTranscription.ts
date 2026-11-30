@@ -10,7 +10,7 @@ import {
   resolveGeminiFeature,
 } from '@ops/shared';
 import { RATE_LIMIT_KEYS, checkRateLimit, rateLimitsFromSettings } from '../lib/rateLimit.js';
-import { observationAccessFor } from '@ops/shared';
+import { isObservationDocId, observationAccessFor } from '@ops/shared';
 import { assertDemoEditTarget } from '../lib/callable.js';
 
 if (getApps().length === 0) initializeApp();
@@ -53,7 +53,7 @@ export const requestTranscription = onCall(
 
     const data = (request.data ?? {}) as RequestData;
     const { observationId, audioFileId } = data;
-    if (!observationId || !audioFileId) {
+    if (!isObservationDocId(observationId) || !audioFileId) {
       throw new HttpsError('invalid-argument', 'observationId and audioFileId required');
     }
 

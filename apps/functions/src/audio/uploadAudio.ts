@@ -4,7 +4,12 @@ import { logger } from 'firebase-functions';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldPath, FieldValue, getFirestore } from 'firebase-admin/firestore';
-import { COLLECTIONS, MAX_AUDIO_UPLOAD_BYTES, OBSERVATION_STATUS } from '@ops/shared';
+import {
+  COLLECTIONS,
+  MAX_AUDIO_UPLOAD_BYTES,
+  OBSERVATION_STATUS,
+  isObservationDocId,
+} from '@ops/shared';
 import {
   DRIVE_SECRETS,
   DRIVE_SERVICE_ACCOUNT,
@@ -115,6 +120,10 @@ export const uploadAudio = onRequest(
     const observationId = req.header('x-observation-id');
     if (!observationId) {
       res.status(400).send('Missing X-Observation-Id header');
+      return;
+    }
+    if (!isObservationDocId(observationId)) {
+      res.status(400).send('Invalid X-Observation-Id header');
       return;
     }
 

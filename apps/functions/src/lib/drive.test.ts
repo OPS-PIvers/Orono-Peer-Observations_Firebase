@@ -178,8 +178,10 @@ describe('ensureObservationFolder', () => {
     expect(h.files.create).not.toHaveBeenCalled();
   });
 
-  it('reuses an existing folder that is a direct child of the parent', async () => {
-    h.files.get.mockResolvedValue({ data: { id: 'f1', mimeType: FOLDER, parents: [PARENT] } });
+  it("reuses an existing folder that is this observation's own", async () => {
+    h.files.get.mockResolvedValue({
+      data: { id: 'f1', mimeType: FOLDER, parents: [PARENT], name: 'T — obs1' },
+    });
     expect(
       await ensureObservationFolder({
         observationId: 'obs1',
@@ -195,6 +197,10 @@ describe('ensureObservationFolder', () => {
     ['a folder elsewhere', { mimeType: FOLDER, parents: ['somewhere-else'] }],
     ['a file in the parent', { mimeType: 'application/pdf', parents: [PARENT] }],
     ['an item with no parents', { mimeType: FOLDER }],
+    [
+      "another observation's folder under the parent",
+      { mimeType: FOLDER, parents: [PARENT], name: 'Jane Doe — obs2' },
+    ],
   ])('never adopts %s: makes a fresh folder under the parent instead', async (_label, data) => {
     h.files.get.mockResolvedValue({ data: { id: 'foreign', ...data } });
     h.files.create.mockResolvedValue({ data: { id: 'fresh' } });
@@ -268,7 +274,7 @@ function driveTree(tree: Record<string, { mimeType?: string; parents?: string[];
 }
 
 const TREE = {
-  obsFolder: { mimeType: FOLDER, parents: [PARENT] },
+  obsFolder: { mimeType: FOLDER, parents: [PARENT], name: 'Jane Doe — obs1' },
   otherFolder: { mimeType: FOLDER, parents: ['elsewhere'] },
   audio1: { mimeType: 'audio/webm', parents: ['obsFolder'] },
   pdf1: { mimeType: 'application/pdf', parents: ['obsFolder'] },
@@ -324,7 +330,17 @@ describe('assertObservationFolder', () => {
     driveTree(TREE);
   });
 
-  it('accepts a folder directly under the parent', async () => {
+  it("refuses another observation's folder even when it sits under the parent", async () => {
+    await expect(
+      assertObservationFolder({
+        folderId: 'obsFolder',
+        parentFolderId: PARENT,
+        observationId: 'obs2',
+      }),
+    ).rejects.toThrow('Not an observation folder');
+  });
+
+  it("accepts the observation's own folder", async () => {
     await expect(
       assertObservationFolder({
         folderId: 'obsFolder',
