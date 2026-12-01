@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { email, isoDate } from './common.js';
+import { observationDocId } from './observation.js';
 
 /**
  * A peer evaluator's manual check-off of one dashboard step for one staff
@@ -27,7 +28,7 @@ export type StepCheck = z.infer<typeof stepCheck>;
 export const setStepCheckInput = z.object({
   staffEmail: email,
   stepId: z.string().min(1).max(200),
-  observationId: z.string().min(1).max(200).optional(),
+  observationId: observationDocId.optional(),
   checked: z.boolean(),
 });
 export type SetStepCheckInput = z.infer<typeof setStepCheckInput>;

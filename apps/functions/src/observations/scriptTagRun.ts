@@ -3,6 +3,7 @@ import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import {
   COLLECTIONS,
   OBSERVATION_SUBCOLLECTIONS,
+  isObservationDocId,
   type AutoTagConfidence,
   type ScriptAutoTagOptions,
 } from '@ops/shared';
@@ -78,6 +79,9 @@ export interface StoredScriptTagRun {
 }
 
 export function latestRunRef(db: Firestore, observationId: string): DocumentReference {
+  if (!isObservationDocId(observationId)) {
+    throw new HttpsError('invalid-argument', 'Invalid observation id');
+  }
   return db.doc(
     `${COLLECTIONS.observations}/${observationId}/${OBSERVATION_SUBCOLLECTIONS.scriptAutoTagRuns}/${LATEST_RUN_DOC_ID}`,
   );

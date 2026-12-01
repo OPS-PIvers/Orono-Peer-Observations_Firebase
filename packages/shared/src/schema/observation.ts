@@ -255,6 +255,30 @@ export const audioRecordingMeta = z.object({
 });
 export type AudioRecordingMeta = z.infer<typeof audioRecordingMeta>;
 
+/**
+ * Whether `value` is usable as the id of a document directly under
+ * `/observations`: a single Firestore document-id segment. Callables and
+ * HTTP functions build `observations/<id>` from client input, so an id with a
+ * `/` would address a document in a subcollection (a forged stand-in for the
+ * observation) instead of the observation itself.
+ */
+export function isObservationDocId(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 1500 &&
+    !value.includes('/') &&
+    value !== '.' &&
+    value !== '..' &&
+    !/^__.*__$/.test(value) &&
+    // eslint-disable-next-line no-control-regex
+    !/[\u0000-\u001f\u007f]/.test(value)
+  );
+}
+
+/** Zod form of {@link isObservationDocId} for callable inputs. */
+export const observationDocId = z.string().refine(isObservationDocId, 'Invalid observation id');
+
 export const observation = z.object({
   observationId: z.string().min(1),
 
@@ -377,7 +401,7 @@ export type ObservationCreateInput = z.infer<typeof observationCreateInput>;
  *  Finalized observation back to Draft so mistakes can be corrected and the
  *  observation re-finalized (regenerating + re-sharing the PDF). */
 export const reopenObservationInput = z.object({
-  observationId: z.string().min(1),
+  observationId: observationDocId,
   /** Optional reason, recorded in the audit log. */
   reason: z.string().trim().max(500).default(''),
 });
@@ -387,7 +411,7 @@ export type ReopenObservationInput = z.infer<typeof reopenObservationInput>;
  *  The callable — not the client — checks that every added co-observer holds
  *  an observer role, which Firestore rules can't do over a list. */
 export const setCoObserversInput = z.object({
-  observationId: z.string().min(1),
+  observationId: observationDocId,
   coObserverEmails: z.array(email).max(10),
 });
 export type SetCoObserversInput = z.infer<typeof setCoObserversInput>;
@@ -396,7 +420,7 @@ export type SetCoObserversInput = z.infer<typeof setCoObserversInput>;
  *  only): turn one sharing switch on or off. One flag per call, so two quick
  *  clicks on different switches can't overwrite each other. */
 export const setDraftVisibilityInput = z.object({
-  observationId: z.string().min(1),
+  observationId: observationDocId,
   key: draftVisibility.keyof(),
   value: z.boolean(),
 });
@@ -409,7 +433,7 @@ export type SetDraftVisibilityInput = z.infer<typeof setDraftVisibilityInput>;
  *  arrive as ISO strings over the callable wire. */
 export const saveTeacherResponseInput = z
   .object({
-    observationId: z.string().min(1),
+    observationId: observationDocId,
     workProductAnswers: z
       .array(workProductAnswer.extend({ updatedAt: z.coerce.date() }))
       .optional(),
@@ -423,7 +447,7 @@ export type SaveTeacherResponseInput = z.infer<typeof saveTeacherResponseInput>;
 /** Input for the removeEvidenceFile callable (observer-or-admin, draft-only
  *  unless admin — see removeEvidenceFile.ts for the full precondition). */
 export const removeEvidenceFileInput = z.object({
-  observationId: z.string().min(1),
+  observationId: observationDocId,
   componentId: z.string().min(1),
   driveFileId: z.string().min(1),
 });
@@ -432,7 +456,7 @@ export type RemoveEvidenceFileInput = z.infer<typeof removeEvidenceFileInput>;
 /** Identifies one audio recording on an observation. Input for the
  *  removeRecording and getRecordingDriveLink callables. */
 export const recordingRefInput = z.object({
-  observationId: z.string().min(1),
+  observationId: observationDocId,
   audioFileId: z.string().min(1),
 });
 export type RecordingRefInput = z.infer<typeof recordingRefInput>;
@@ -445,7 +469,7 @@ export type RenameRecordingInput = z.infer<typeof renameRecordingInput>;
 
 /** Input for the backfillRecordingMetadata callable. */
 export const backfillRecordingMetadataInput = z.object({
-  observationId: z.string().min(1),
+  observationId: observationDocId,
 });
 export type BackfillRecordingMetadataInput = z.infer<typeof backfillRecordingMetadataInput>;
 

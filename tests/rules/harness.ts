@@ -118,14 +118,29 @@ export const claims = {
     demoEditBy: 'viewer@orono.k12.mn.us',
     firebase: { sign_in_provider: 'custom', identities: {} },
   }),
-  /** A real Google sign-in for a teacher. */
+  /** A real Google sign-in for a teacher: syncMyClaims checked that the
+   *  account's Google identity asserts its email and bound it (claimsEmail). */
   googleTeacher: (email = 'teacher@orono.k12.mn.us') => ({
     email,
+    claimsEmail: email,
     role: 'teacher',
     hasSpecialAccess: false,
     isAdmin: false,
     ...verified,
     firebase: { sign_in_provider: 'google.com', identities: {} },
+  }),
+  /** A Google sign-in whose account email was changed (and verified via the
+   *  emailed link) to a roster address its Google identity never asserted,
+   *  so the server never bound it: no claimsEmail, or the old address's.
+   *  Carries Full Access claims to prove the rules ignore them. */
+  googleUnasserted: (email = 'fullaccess@orono.k12.mn.us', claimsEmail?: string) => ({
+    email,
+    ...(claimsEmail === undefined ? {} : { claimsEmail }),
+    role: 'full-access',
+    hasSpecialAccess: true,
+    isAdmin: true,
+    ...verified,
+    firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['1234'] } },
   }),
   teacher: (email = 'teacher@orono.k12.mn.us') => ({
     email,

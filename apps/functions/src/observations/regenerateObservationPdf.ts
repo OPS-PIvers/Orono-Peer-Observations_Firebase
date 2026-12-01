@@ -15,6 +15,7 @@ import {
   type RoleYearMapping,
   type Rubric,
   type RubricDomain,
+  isObservationDocId,
 } from '@ops/shared';
 import {
   DRIVE_SECRETS,
@@ -94,7 +95,7 @@ export const regenerateObservationPdf = onCall(
     if (!userEmail) throw new HttpsError('unauthenticated', 'Token has no email');
 
     const { observationId } = (request.data ?? {}) as RegenerateRequest;
-    if (!observationId) {
+    if (!isObservationDocId(observationId)) {
       throw new HttpsError('invalid-argument', 'observationId required');
     }
 

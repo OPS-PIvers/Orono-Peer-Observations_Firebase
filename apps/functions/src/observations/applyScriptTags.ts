@@ -3,7 +3,7 @@ import { onCall } from '../lib/callable.js';
 import { logger } from 'firebase-functions';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import type { Observation, TiptapDoc } from '@ops/shared';
+import { isObservationDocId, type Observation, type TiptapDoc } from '@ops/shared';
 import {
   applyTagsToScriptDoc,
   assertObservationTaggable,
@@ -86,7 +86,7 @@ export const applyScriptTags = onCall(
       scope: rawScope,
     } = (request.data ?? {}) as ApplyScriptTagsRequest;
     const scope = parseTagScope(rawScope);
-    if (!observationId) {
+    if (!isObservationDocId(observationId)) {
       throw new HttpsError('invalid-argument', 'observationId required');
     }
     const submitted = parseSuggestions(rawSuggestions);

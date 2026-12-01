@@ -15,6 +15,7 @@ import {
   type Role,
   type RoleYearMapping,
   type Rubric,
+  isObservationDocId,
 } from '@ops/shared';
 import {
   DRIVE_SECRETS,
@@ -125,7 +126,7 @@ export const finalizeObservation = onCall(
     if (!userEmail) throw new HttpsError('unauthenticated', 'Token has no email');
 
     const { observationId, deleteAudio } = (request.data ?? {}) as FinalizeRequest;
-    if (!observationId) {
+    if (!isObservationDocId(observationId)) {
       throw new HttpsError('invalid-argument', 'observationId required');
     }
 
