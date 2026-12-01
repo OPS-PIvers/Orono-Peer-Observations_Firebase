@@ -142,7 +142,8 @@
       "@opentelemetry/core@<2.8.0": "^2.8.0",
       "body-parser@1": "^1.20.9",
       "body-parser@2": "^2.4.0",
-      "happy-dom": "^21.0.4"
+      "happy-dom": "^21.0.4",
+      "cross-spawn@>=7 <7.1.2": "^7.1.2"
     }
   }
 }
