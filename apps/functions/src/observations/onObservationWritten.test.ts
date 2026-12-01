@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 process.env['FIREBASE_CONFIG'] = JSON.stringify({ projectId: 'test' });
 process.env['GCLOUD_PROJECT'] = 'test';
@@ -7,6 +7,7 @@ const {
   buildRow,
   coObserverChanges,
   draftFolderToDelete,
+  findObservationRow,
   isNewlyAcknowledged,
   sheetText,
 } = await import('./onObservationWritten.js');
@@ -118,5 +119,41 @@ describe('Master Log rows', () => {
     expect(row[3]).toBe(`'${injected}`);
     expect(row[6]).toBe("'=1");
     expect(row[7]).toBe('[DELETED]');
+  });
+
+  it('writes the id as text so Sheets cannot reformat it', () => {
+    expect(buildRow('obs1', {})[0]).toBe("'obs1");
+    expect(buildRow('00123', {})[0]).toBe("'00123");
+    expect(buildRow("'quoted", {})[0]).toBe("''quoted");
+    expect(buildDeletedRow('1e3', {})[0]).toBe("'1e3");
+  });
+});
+
+describe('findObservationRow', () => {
+  const lookup = async (column: unknown[][], id: string) => {
+    const get = vi.fn().mockResolvedValue({ data: { values: column } });
+    const sheets = { spreadsheets: { values: { get } } } as unknown as Parameters<
+      typeof findObservationRow
+    >[0];
+    const row = await findObservationRow(sheets, 'sheet1', id);
+    return { row, get };
+  };
+
+  it('never resolves an id to the header row', async () => {
+    const { row } = await lookup([['Observation ID'], ['abc']], 'Observation ID');
+    expect(row).toBeNull();
+  });
+
+  it('finds the 1-based row of an existing id, reading stored values', async () => {
+    const { row, get } = await lookup([['Observation ID'], ['abc'], ['def']], 'def');
+    expect(row).toBe(3);
+    expect(get).toHaveBeenCalledWith(
+      expect.objectContaining({ range: 'A:A', valueRenderOption: 'UNFORMATTED_VALUE' }),
+    );
+  });
+
+  it('does not match a reformatted (numeric) cell or a blank row', async () => {
+    const { row } = await lookup([['Observation ID'], [], [123]], '123');
+    expect(row).toBeNull();
   });
 });

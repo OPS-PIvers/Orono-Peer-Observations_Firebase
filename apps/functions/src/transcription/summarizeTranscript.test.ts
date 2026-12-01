@@ -133,7 +133,12 @@ const request = (data: Record<string, unknown>, email = OBSERVER): Partial<Calla
   ({
     auth: {
       uid: 'u',
-      token: { email_verified: true, firebase: { sign_in_provider: 'google.com' }, email },
+      token: {
+        email_verified: true,
+        firebase: { sign_in_provider: 'google.com' },
+        email,
+        claimsEmail: email,
+      },
     },
     data,
   }) as unknown as Partial<CallableRequest>;

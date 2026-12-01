@@ -53,10 +53,13 @@ export async function reconcileAllStaffClaims(): Promise<{
       const canonical = isCanonicalStaffEmail(email) && isTrustedAuthUser(user);
       const expected = canonical ? claimsForStaff(staffByEmail.get(email) ?? null) : NO_CLAIMS;
       const stored = storedClaims(user.customClaims);
-      // Privileged claims must also be bound to the account's email
-      // (CLAIMS_EMAIL_CLAIM), or the rules and functions ignore them;
-      // rewriting them binds them.
-      const bound = !expected.hasSpecialAccess || stored.claimsEmail === email;
+      // A trusted account's claims must be bound to its email
+      // (CLAIMS_EMAIL_CLAIM): the rules and functions ignore privileged
+      // claims without it, and accept a Google sign-in's email only with
+      // it; rewriting them binds them. Any other account must not carry a
+      // binding at all (e.g. one issued before its Google identity was
+      // checked), so NO_CLAIMS, which has none, replaces it.
+      const bound = stored.claimsEmail === (canonical ? email : null);
       if (sameClaims(stored, expected) && bound) continue;
       try {
         if (canonical) {

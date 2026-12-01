@@ -34,6 +34,7 @@ vi.mock('firebase-admin/auth', () => ({
         email: 'obs@x.org',
         email_verified: true,
         firebase: { sign_in_provider: 'google.com' },
+        claimsEmail: 'obs@x.org',
       }),
   }),
 }));

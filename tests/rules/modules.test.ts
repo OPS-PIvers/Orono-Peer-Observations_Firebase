@@ -68,6 +68,17 @@ describe('/modules/{id}/items — read gated by assignment, write admin-only', (
     );
   });
 
+  it('admin cannot write items outside /modules (e.g. under an observation)', async () => {
+    const db = testEnv.authenticatedContext('admin', claims.fullAccess()).firestore();
+    await assertFails(
+      setDoc(doc(db, 'observations/a/items/b'), {
+        observerEmail: 'admin@orono.k12.mn.us',
+        driveFolderId: 'someone-elses-folder',
+      }),
+    );
+    await assertFails(setDoc(doc(db, 'staff/someone/items/b'), { moduleId: 'mentor' }));
+  });
+
   it('assigned staff cannot write items', async () => {
     const db = testEnv
       .authenticatedContext('a', claims.teacher('assigned@orono.k12.mn.us'))

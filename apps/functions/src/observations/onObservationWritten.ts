@@ -350,17 +350,12 @@ async function syncRow(sheetId: string, observationId: string, data: ObsLike): P
     });
   }
 
-  // Find existing row by observationId in column A.
-  const colA = await sheets.spreadsheets.values.get({
-    spreadsheetId: sheetId,
-    range: 'A:A',
-  });
-  const ids = (colA.data.values ?? []).map((row) => String(row[0] ?? ''));
-  const matchIndex = ids.findIndex((id) => id === observationId);
+  // Find existing row by observationId in column A (never the header row).
+  const rowNumber = await findObservationRow(sheets, sheetId, observationId);
 
   const row = buildRow(observationId, data);
 
-  if (matchIndex === -1) {
+  if (rowNumber === null) {
     await sheets.spreadsheets.values.append({
       spreadsheetId: sheetId,
       range: 'A1:N1',
@@ -369,7 +364,6 @@ async function syncRow(sheetId: string, observationId: string, data: ObsLike): P
       requestBody: { values: [row] },
     });
   } else {
-    const rowNumber = matchIndex + 1;
     await sheets.spreadsheets.values.update({
       spreadsheetId: sheetId,
       range: `A${String(rowNumber)}:N${String(rowNumber)}`,
@@ -379,11 +373,49 @@ async function syncRow(sheetId: string, observationId: string, data: ObsLike): P
   }
 }
 
+/**
+ * 1-based sheet row holding this observation, or null when it has none.
+ * Observation ids are client-chosen document ids, so the lookup must not
+ * let one resolve to the header: row 1 is never searched, and an id equal
+ * to a header cell (e.g. "Observation ID") just gets its own row. Cells are
+ * read as stored (UNFORMATTED_VALUE), not as displayed, and compared as
+ * text; `idCell` writes the id as text so what is stored is what we compare.
+ */
+export async function findObservationRow(
+  sheets: Awaited<ReturnType<typeof getSheetsClient>>,
+  sheetId: string,
+  observationId: string,
+): Promise<number | null> {
+  const colA = await sheets.spreadsheets.values.get({
+    spreadsheetId: sheetId,
+    range: 'A:A',
+    valueRenderOption: 'UNFORMATTED_VALUE',
+  });
+  const cells = colA.data.values ?? [];
+  // Index 0 is the header row.
+  for (let i = 1; i < cells.length; i++) {
+    const cell: unknown = cells[i]?.[0];
+    if (typeof cell === 'string' && cell === observationId) return i + 1;
+  }
+  return null;
+}
+
+/** The id cell, forced to plain text. The rows are written USER_ENTERED, so
+ *  an id Sheets would reformat ("00123" -> 123, "1e3" -> 1000, a leading
+ *  apostrophe dropped) would never match its own row again and every later
+ *  change would append a duplicate. A leading apostrophe makes Sheets store
+ *  the rest verbatim as text, formula characters included. Lookups read the
+ *  stored value, which does not include the apostrophe. */
+function idCell(observationId: string): string {
+  return `'${observationId}`;
+}
+
 /** The Master Log row for an observation. Every cell goes through
- *  `sheetText` because the rows are written USER_ENTERED. */
+ *  `sheetText` (the id through `idCell`) because the rows are written
+ *  USER_ENTERED. */
 export function buildRow(observationId: string, data: ObsLike): string[] {
-  return [
-    observationId,
+  const row = [
+    idCell(observationId),
     asString(data['observerEmail']),
     asString(data['observedEmail']),
     asString(data['observedName']),
@@ -397,7 +429,9 @@ export function buildRow(observationId: string, data: ObsLike): string[] {
     formatTimestamp(data['observationDate']),
     driveFolderUrl(data['driveFolderId']),
     pdfUrl(data['pdfDriveFileId']),
-  ].map(sheetText);
+  ];
+  // The id cell is already text-forced; sheetText leaves a leading apostrophe alone.
+  return row.map(sheetText);
 }
 
 /** The row left behind for a deleted observation: the id and who was
@@ -407,7 +441,7 @@ export function buildDeletedRow(
   beforeData: ObsLike | null | undefined,
 ): string[] {
   return [
-    observationId,
+    idCell(observationId),
     asString(beforeData?.['observerEmail']),
     asString(beforeData?.['observedEmail']),
     asString(beforeData?.['observedName']),
@@ -507,14 +541,8 @@ async function handleDeletion(
   if (!sheetId) return;
   try {
     const sheets = await getSheetsClient();
-    const colA = await sheets.spreadsheets.values.get({
-      spreadsheetId: sheetId,
-      range: 'A:A',
-    });
-    const ids = (colA.data.values ?? []).map((row) => String(row[0] ?? ''));
-    const matchIndex = ids.findIndex((id) => id === observationId);
-    if (matchIndex === -1) return;
-    const rowNumber = matchIndex + 1;
+    const rowNumber = await findObservationRow(sheets, sheetId, observationId);
+    if (rowNumber === null) return;
     // Preserve the observation ID in column A so the row remains identifiable,
     // clear all other metadata, and stamp status as [DELETED].
     await sheets.spreadsheets.values.update({
