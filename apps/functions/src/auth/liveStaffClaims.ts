@@ -66,8 +66,9 @@ export function storedClaims(
  * (lastSignInAt, email preferences) can't force extra rounds.
  *
  * `current` is the user's stored claims, fetched BEFORE this call. When the
- * live doc already yields them (and, if privileged, they are already bound to
- * `email`), nothing is written: every writer re-checks after its own write, so stored
+ * live doc already yields them and they are already bound to `email`
+ * (hasTrustedEmail needs the binding for every Google sign-in, not only
+ * privileged ones), nothing is written: every writer re-checks after its own write, so stored
  * claims read before our doc read that match it are already correct. Saves
  * an Auth write per no-op staff write.
  *
@@ -90,12 +91,7 @@ export async function setClaimsFromLiveStaff(
   let snap = await ref.get();
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const claims = derive(snap);
-    if (
-      attempt === 0 &&
-      current &&
-      sameClaims(current, claims) &&
-      (!claims.hasSpecialAccess || current.claimsEmail === email)
-    ) {
+    if (attempt === 0 && current && sameClaims(current, claims) && current.claimsEmail === email) {
       return { claims, snap };
     }
     await getAuth().setCustomUserClaims(uid, boundClaims(claims, email));

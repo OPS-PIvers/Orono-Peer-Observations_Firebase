@@ -294,7 +294,12 @@ describe('onStaffWritten — no-op writes', () => {
       email: 't@orono.k12.mn.us',
       emailVerified: true,
       providerData: [{ providerId: 'google.com', email: 't@orono.k12.mn.us' }],
-      customClaims: { role: 'teacher', hasSpecialAccess: false, isAdmin: false },
+      customClaims: {
+        role: 'teacher',
+        hasSpecialAccess: false,
+        isAdmin: false,
+        claimsEmail: 't@orono.k12.mn.us',
+      },
     });
     await invoke(
       makeEvent({
@@ -304,6 +309,29 @@ describe('onStaffWritten — no-op writes', () => {
       }),
     );
     expect(state.setClaims).not.toHaveBeenCalled();
+  });
+
+  it('binds matching but unbound claims, which a Google sign-in needs even without privileges', async () => {
+    state.getUserByEmail = vi.fn().mockResolvedValue({
+      uid: 'uid-1',
+      email: 't@orono.k12.mn.us',
+      emailVerified: true,
+      providerData: [{ providerId: 'google.com', email: 't@orono.k12.mn.us' }],
+      customClaims: { role: 'teacher', hasSpecialAccess: false, isAdmin: false },
+    });
+    await invoke(
+      makeEvent({
+        email: 't@orono.k12.mn.us',
+        before: { role: 'teacher', isActive: true },
+        after: { role: 'teacher', isActive: true },
+      }),
+    );
+    expect(state.setClaims).toHaveBeenCalledWith('uid-1', {
+      role: 'teacher',
+      hasSpecialAccess: false,
+      isAdmin: false,
+      claimsEmail: 't@orono.k12.mn.us',
+    });
   });
 
   it('still writes when stale stored claims differ from the live doc', async () => {
