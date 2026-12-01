@@ -222,6 +222,7 @@ function callerRequest(data: Record<string, unknown>): Partial<CallableRequest> 
         email_verified: true,
         firebase: { sign_in_provider: 'google.com' },
         email: OBSERVER,
+        claimsEmail: OBSERVER,
       },
     },
     data,
@@ -308,6 +309,7 @@ describe('applyScriptTags — input & auth guards', () => {
           email_verified: true,
           firebase: { sign_in_provider: 'google.com' },
           email: 'someone@orono.k12.mn.us',
+          claimsEmail: 'someone@orono.k12.mn.us',
         },
       },
       data: {

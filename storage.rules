@@ -33,16 +33,19 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // A signed-in district account whose email is verified and from a
-    // trusted provider (Google, or a server-minted custom token). Mirrors
+    // A signed-in district account whose email is verified and trusted: a
+    // server-minted custom token, or a Google sign-in whose email the server
+    // checked against the linked Google identity (claimsEmail). Mirrors
     // isFromOronoDomain / hasTrustedEmail in firestore.rules: a bare
     // `request.auth != null` would admit any account in the project
-    // (anonymous, password, a self-assigned unverified email).
+    // (anonymous, password, a self-assigned email).
     function isTrustedDistrictUser() {
       return request.auth != null
         && request.auth.token.get('email_verified', false) == true
         && request.auth.token.get('firebase', {}).get('sign_in_provider', '')
              in ['google.com', 'custom']
+        && (request.auth.token.firebase.sign_in_provider == 'custom'
+            || request.auth.token.get('claimsEmail', null) == request.auth.token.email)
         && request.auth.token.email is string
         && request.auth.token.email.matches('.*@orono[.]k12[.]mn[.]us$');
     }

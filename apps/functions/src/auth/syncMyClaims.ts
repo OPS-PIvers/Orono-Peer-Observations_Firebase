@@ -1,12 +1,20 @@
 import { HttpsError } from 'firebase-functions/v2/https';
-import { hasTrustedEmail, isDemoEditSession, onCall } from '../lib/callable.js';
+import { hasVerifiedProviderEmail, isDemoEditSession, onCall } from '../lib/callable.js';
 import { logger } from 'firebase-functions';
 import { getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { ALLOWED_EMAIL_DOMAIN, AUDIT_ACTIONS, COLLECTIONS } from '@ops/shared';
-import { setClaimsFromLiveStaff } from './liveStaffClaims.js';
+import { isTrustedAuthUser, setClaimsFromLiveStaff } from './liveStaffClaims.js';
 
 if (getApps().length === 0) initializeApp();
+
+/** Whether `uid`'s Auth account holds `email` and its Google identity
+ *  asserts that address (isTrustedAuthUser). */
+async function ownsEmailViaGoogle(uid: string, email: string | undefined): Promise<boolean> {
+  const user = await getAuth().getUser(uid);
+  return isTrustedAuthUser(user) && user.email?.toLowerCase() === email;
+}
 
 /**
  * Minimum time that must have elapsed since the previous `lastSignInAt`
@@ -62,6 +70,10 @@ export const syncMyClaims = onCall(
     // Demo-edit sessions allowed: they only set the account's own claims,
     // and the sign-in stamp below is skipped unless it's a demo person.
     allowDemoEdit: true,
+    // Checks the caller's Google identity against the Auth user record
+    // below, before issuing the claimsEmail binding the wrapper would
+    // otherwise require.
+    verifiesIdentity: true,
     // The one callable an archived member must reach: it's what downgrades
     // their claims to the null/false triple.
     allowArchived: true,
@@ -72,15 +84,23 @@ export const syncMyClaims = onCall(
     if (!request.auth) {
       throw new HttpsError('unauthenticated', 'Sign in required');
     }
-    // Also enforced by the onCall wrapper; repeated here because this is
-    // the function that turns a token email into role claims.
-    if (!hasTrustedEmail(request.auth.token)) {
+    // This is the function that turns a token email into role claims and
+    // the CLAIMS_EMAIL_CLAIM binding hasTrustedEmail checks, so it can't
+    // rely on that binding. A custom token is server-minted; for a Google
+    // sign-in the token email comes from the Auth account, which can be
+    // changed independently of the Google identity, so the account itself
+    // must show that its Google identity asserts this address.
+    const email = request.auth.token.email?.toLowerCase();
+    if (
+      !hasVerifiedProviderEmail(request.auth.token) ||
+      (request.auth.token.firebase.sign_in_provider !== 'custom' &&
+        !(await ownsEmailViaGoogle(request.auth.uid, email)))
+    ) {
       throw new HttpsError(
         'permission-denied',
         'Sign in with your district Google account to continue.',
       );
     }
-    const email = request.auth.token.email?.toLowerCase();
     if (!email?.endsWith(`@${ALLOWED_EMAIL_DOMAIN}`)) {
       throw new HttpsError(
         'permission-denied',

@@ -145,7 +145,7 @@ Before the August 2026 production cutover:
 
 ## Firebase Auth Configuration (Required)
 
-There is no Auth blocking function (it needs Identity Platform, a paid tier), so nothing server-side limits which accounts exist in the project. The app's identity check is `hasTrustedEmail` in `firestore.rules`, `storage.rules` and `apps/functions/src/lib/callable.ts`: a district email counts only when `email_verified` is true **and** the sign-in provider is `google.com` (or a server-minted custom token). Keep the project configured so that holds:
+There is no Auth blocking function (it needs Identity Platform, a paid tier), so nothing server-side limits which accounts exist in the project. The app's identity check is `hasTrustedEmail` in `firestore.rules`, `storage.rules` and `apps/functions/src/lib/callable.ts`: a district email counts only when `email_verified` is true **and** the token is either a server-minted custom token or a `google.com` sign-in carrying the `claimsEmail` claim for that same address. A signed-in user can still change their account email through the verified email-change flow, and that address is not one Google asserted, so the server only issues `claimsEmail` (`syncMyClaims`, `onStaffWritten`, `reconcileStaffClaims`) to an account whose linked Google identity carries the account's email (`isTrustedAuthUser`). Keep the project configured so that holds:
 
 1. **Authentication → Sign-in method:** enable **Google only**. Leave Email/Password, Email link, Anonymous, Phone and every other provider disabled.
 2. **Authentication → Settings → User actions:** leave **Email enumeration protection** on (the default), which blocks unverified self-service email changes.

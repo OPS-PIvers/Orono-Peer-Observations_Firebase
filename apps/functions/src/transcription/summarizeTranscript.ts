@@ -17,6 +17,7 @@ import {
   type TranscriptSummary,
   type TranscriptSummaryMode,
   type TranscriptSummarySection,
+  isObservationDocId,
 } from '@ops/shared';
 import { assertDemoEditTarget, onCall } from '../lib/callable.js';
 import { callerObservationAccess } from '../lib/observationAccess.js';
@@ -59,7 +60,7 @@ export const summarizeTranscript = onCall(
     const observationId = typeof data['observationId'] === 'string' ? data['observationId'] : '';
     const audioFileId = typeof data['audioFileId'] === 'string' ? data['audioFileId'] : '';
     const mode = parseTranscriptSummaryMode(data['mode']);
-    if (!observationId || !audioFileId || !mode) {
+    if (!isObservationDocId(observationId) || !audioFileId || !mode) {
       throw new HttpsError('invalid-argument', 'observationId, audioFileId and mode required');
     }
     const focus = mode === 'custom' ? normalizeTranscriptFocus(data['focus']) : null;
