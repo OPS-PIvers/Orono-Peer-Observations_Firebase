@@ -76,7 +76,7 @@
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",
     "firebase-tools": "^15.37.0",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "google-auth-library": "^11.3.4",
     "googleapis": "^189.0.0",
     "husky": "^9.1.7",
