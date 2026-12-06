@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@ops/shared": "workspace:*",
-    "@types/node": "^22.20.5",
+    "@types/node": "^22.20.7",
     "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "firebase-functions-test": "^3.5.0",
