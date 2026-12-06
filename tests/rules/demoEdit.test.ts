@@ -5,7 +5,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { collection, deleteDoc, doc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
-import { claims, setupTestEnv } from './harness.js';
+import { claims, setupTestEnv, dbOf } from './harness.js';
 
 let testEnv: RulesTestEnvironment;
 
@@ -37,7 +37,7 @@ const staff = (email: string, extra: Record<string, unknown> = {}) => ({
 beforeEach(async () => {
   await testEnv.clearFirestore();
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    const db = ctx.firestore();
+    const db = dbOf(ctx);
     await setDoc(doc(db, 'staff', ADMIN), staff(ADMIN, { role: 'administrator', isDemo: true }));
     await setDoc(doc(db, 'staff', REAL_ADMIN), staff(REAL_ADMIN, { role: 'administrator' }));
     await setDoc(doc(db, 'staff', VIEWER), staff(VIEWER, { canViewAs: true, canViewAsEdit: true }));
@@ -65,7 +65,7 @@ beforeEach(async () => {
 
 /** The demo admin's account, driven by someone else's View As + Edit grant. */
 const demoSession = () =>
-  testEnv.authenticatedContext('admin', { ...claims.admin(ADMIN), demoEditBy: VIEWER }).firestore();
+  dbOf(testEnv.authenticatedContext('admin', { ...claims.admin(ADMIN), demoEditBy: VIEWER }));
 
 const newObs = (observedEmail: string) => ({
   observerEmail: ADMIN,
@@ -93,7 +93,7 @@ describe('demo-edit sessions (View As + Edit)', () => {
     // Console access, so the building-Administrator path's field list isn't
     // what refuses these (and so the admin may edit its own doc at all).
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      await updateDoc(doc(ctx.firestore(), 'staff', ADMIN), { hasAdminAccess: true });
+      await updateDoc(doc(dbOf(ctx), 'staff', ADMIN), { hasAdminAccess: true });
     });
     const db = demoSession();
     await assertSucceeds(updateDoc(doc(db, 'staff', ADMIN), { year: 3 }));
@@ -115,7 +115,7 @@ describe('demo-edit sessions (View As + Edit)', () => {
   it('can re-save a demo person with their access fields as they were', async () => {
     // The Admin Console's staff form writes every flag, absent ones as false.
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      await updateDoc(doc(ctx.firestore(), 'staff', ADMIN), { hasAdminAccess: true });
+      await updateDoc(doc(dbOf(ctx), 'staff', ADMIN), { hasAdminAccess: true });
     });
     const db = demoSession();
     await assertSucceeds(
@@ -154,7 +154,7 @@ describe('demo-edit sessions (View As + Edit)', () => {
 
   it("ends once the driver's View As + Edit grant is removed", async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      await updateDoc(doc(ctx.firestore(), 'staff', VIEWER), { canViewAsEdit: false });
+      await updateDoc(doc(dbOf(ctx), 'staff', VIEWER), { canViewAsEdit: false });
     });
     const db = demoSession();
     await assertFails(updateDoc(doc(db, 'observations', 'demoObs'), { observationName: 'x' }));
@@ -163,21 +163,21 @@ describe('demo-edit sessions (View As + Edit)', () => {
 
   it('gives a demo account signed in without View As + Edit nothing', async () => {
     // e.g. a Google identity linked to the demo account's Auth user.
-    const db = testEnv.authenticatedContext('admin', claims.admin(ADMIN)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('admin', claims.admin(ADMIN)));
     await assertFails(updateDoc(doc(db, 'observations', 'demoObs'), { observationName: 'x' }));
     await assertFails(getDocs(collection(db, 'staff')));
   });
 
   it('gives a demo-edit session on a real account nothing', async () => {
-    const db = testEnv
-      .authenticatedContext('real', { ...claims.admin(REAL_ADMIN), demoEditBy: VIEWER })
-      .firestore();
+    const db = dbOf(
+      testEnv.authenticatedContext('real', { ...claims.admin(REAL_ADMIN), demoEditBy: VIEWER }),
+    );
     await assertFails(updateDoc(doc(db, 'observations', 'realAdminObs'), { observationName: 'x' }));
     await assertFails(getDocs(collection(db, 'staff')));
   });
 
   it("leaves a real Administrator's own session unrestricted", async () => {
-    const db = testEnv.authenticatedContext('real', claims.admin(REAL_ADMIN)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('real', claims.admin(REAL_ADMIN)));
     await assertSucceeds(
       updateDoc(doc(db, 'observations', 'realAdminObs'), { observationName: 'x' }),
     );

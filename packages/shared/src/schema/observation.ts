@@ -440,7 +440,7 @@ export const saveTeacherResponseInput = z
     goalsResponse: tiptapDoc.nullable().optional(),
   })
   .refine((d) => d.workProductAnswers !== undefined || d.goalsResponse !== undefined, {
-    message: 'Nothing to save',
+    error: 'Nothing to save',
   });
 export type SaveTeacherResponseInput = z.infer<typeof saveTeacherResponseInput>;
 

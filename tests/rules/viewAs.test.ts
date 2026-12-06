@@ -14,7 +14,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { claims, setupTestEnv } from './harness.js';
+import { claims, setupTestEnv, dbOf } from './harness.js';
 
 let testEnv: RulesTestEnvironment;
 
@@ -31,7 +31,7 @@ const PRINCIPAL = 'principal@orono.k12.mn.us';
 beforeEach(async () => {
   await testEnv.clearFirestore();
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    const db = ctx.firestore();
+    const db = dbOf(ctx);
     await setDoc(doc(db, 'staff', VIEWER), { role: 'teacher', canViewAs: true, isActive: true });
     await setDoc(doc(db, 'staff', 'former@orono.k12.mn.us'), {
       role: 'teacher',
@@ -54,7 +54,7 @@ beforeEach(async () => {
 
 describe('View As grant (canViewAs)', () => {
   it('lets a granted viewer read observations and staff, but not write', async () => {
-    const db = testEnv.authenticatedContext('v', claims.teacher(VIEWER)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('v', claims.teacher(VIEWER)));
     await assertSucceeds(getDoc(doc(db, 'observations/obs1')));
     // Lists must leave out the viewer's own Drafts (ownDraftLists.test.ts).
     await assertFails(getDocs(collection(db, 'observations')));
@@ -66,16 +66,16 @@ describe('View As grant (canViewAs)', () => {
   });
 
   it('does nothing for archived staff or people without the grant', async () => {
-    const former = testEnv
-      .authenticatedContext('f', claims.teacher('former@orono.k12.mn.us'))
-      .firestore();
+    const former = dbOf(
+      testEnv.authenticatedContext('f', claims.teacher('former@orono.k12.mn.us')),
+    );
     await assertFails(getDoc(doc(former, 'observations/obs1')));
-    const other = testEnv.authenticatedContext('o', claims.teacher()).firestore();
+    const other = dbOf(testEnv.authenticatedContext('o', claims.teacher()));
     await assertFails(getDocs(collection(other, 'staff')));
   });
 
   it('building Administrators cannot hand it out', async () => {
-    const db = testEnv.authenticatedContext('p', claims.admin(PRINCIPAL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('p', claims.admin(PRINCIPAL)));
     await assertFails(
       setDoc(doc(db, 'staff', 'new@orono.k12.mn.us'), {
         email: 'new@orono.k12.mn.us',

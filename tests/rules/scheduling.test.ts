@@ -14,7 +14,7 @@ import {
   setDoc,
   where,
 } from 'firebase/firestore';
-import { claims, seedFullAccessStaff, seedClaimStaff, setupTestEnv } from './harness.js';
+import { claims, seedFullAccessStaff, seedClaimStaff, setupTestEnv, dbOf } from './harness.js';
 
 let testEnv: RulesTestEnvironment;
 
@@ -32,7 +32,7 @@ beforeEach(async () => {
 
 async function seed(path: string, data: Record<string, unknown>) {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), path), data);
+    await setDoc(doc(dbOf(ctx), path), data);
   });
 }
 
@@ -47,17 +47,17 @@ describe('buildingSchedules rules', () => {
   });
 
   it('domain teacher can read a schedule', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher()));
     await assertSucceeds(getDoc(doc(db, 'buildingSchedules/high-school')));
   });
 
   it('outsider cannot read', async () => {
-    const db = testEnv.authenticatedContext('o', claims.outsider).firestore();
+    const db = dbOf(testEnv.authenticatedContext('o', claims.outsider));
     await assertFails(getDoc(doc(db, 'buildingSchedules/high-school')));
   });
 
   it('admin can write a schedule', async () => {
-    const db = testEnv.authenticatedContext('a', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('a', claims.fullAccess()));
     await assertSucceeds(
       setDoc(doc(db, 'buildingSchedules/middle-school'), {
         buildingId: 'middle-school',
@@ -69,14 +69,14 @@ describe('buildingSchedules rules', () => {
   });
 
   it('peer evaluator (non-admin) cannot write a schedule', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval()));
     await assertFails(
       setDoc(doc(db, 'buildingSchedules/high-school'), { isActive: false }, { merge: true }),
     );
   });
 
   it('teacher cannot write a schedule', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher()));
     await assertFails(
       setDoc(doc(db, 'buildingSchedules/high-school'), { isActive: false }, { merge: true }),
     );
@@ -98,12 +98,12 @@ describe('signupFields rules', () => {
   });
 
   it('domain teacher can read fields', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher()));
     await assertSucceeds(getDoc(doc(db, 'signupFields/f-1')));
   });
 
   it('admin can create a field', async () => {
-    const db = testEnv.authenticatedContext('a', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('a', claims.fullAccess()));
     await assertSucceeds(
       setDoc(doc(db, 'signupFields/f-2'), {
         fieldId: 'f-2',
@@ -119,7 +119,7 @@ describe('signupFields rules', () => {
   });
 
   it('teacher cannot write a field', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher()));
     await assertFails(setDoc(doc(db, 'signupFields/f-1'), { isActive: false }, { merge: true }));
   });
 });
@@ -134,21 +134,17 @@ describe('userCalendarTokens rules (server-only)', () => {
   });
 
   it('the owner cannot read their own token doc', async () => {
-    const db = testEnv
-      .authenticatedContext('pe', claims.peerEval('pe@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval('pe@orono.k12.mn.us')));
     await assertFails(getDoc(doc(db, 'userCalendarTokens/pe@orono.k12.mn.us')));
   });
 
   it('an admin cannot read token docs', async () => {
-    const db = testEnv.authenticatedContext('a', claims.admin()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('a', claims.admin()));
     await assertFails(getDoc(doc(db, 'userCalendarTokens/pe@orono.k12.mn.us')));
   });
 
   it('no client can write a token doc', async () => {
-    const db = testEnv
-      .authenticatedContext('pe', claims.peerEval('pe@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval('pe@orono.k12.mn.us')));
     await assertFails(
       setDoc(doc(db, 'userCalendarTokens/pe@orono.k12.mn.us'), { refreshToken: 'x' }),
     );
@@ -182,14 +178,14 @@ describe('observationWindows rules', () => {
   });
 
   it('observer (special access) can read their window', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertSucceeds(getDoc(doc(db, 'observationWindows/w1')));
   });
 
   // The window doc lists every co-invitee; invitees read their own
   // /windowInviteViews doc instead.
   it('invited staff cannot read the window doc', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
     await assertFails(getDoc(doc(db, 'observationWindows/w1')));
     await assertFails(
       getDocs(
@@ -202,14 +198,14 @@ describe('observationWindows rules', () => {
   });
 
   it('non-invited staff cannot read the window', async () => {
-    const db = testEnv.authenticatedContext('o', claims.teacher(OTHER_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('o', claims.teacher(OTHER_EMAIL)));
     await assertFails(getDoc(doc(db, 'observationWindows/w1')));
   });
 
   // Windows are created only by the createObservationWindow callable (Admin
   // SDK), which writes the shape the scheduling jobs depend on.
   it('PE cannot create a window from the client, even one they observe', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(
       setDoc(doc(db, 'observationWindows/w2'), {
         windowId: 'w2',
@@ -222,7 +218,7 @@ describe('observationWindows rules', () => {
   });
 
   it('PE cannot plant a malformed window doc', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(
       setDoc(doc(db, 'observationWindows/!poison'), {
         observerEmail: PE_EMAIL,
@@ -237,7 +233,7 @@ describe('observationWindows rules', () => {
     const ADMIN_EMAIL = 'admin@orono.k12.mn.us';
     const FULL_EMAIL = 'full@orono.k12.mn.us';
     const base = { bookingMode: 'direct', invitedEmails: [], status: 'open' };
-    const adminDb = testEnv.authenticatedContext('adm', claims.admin(ADMIN_EMAIL)).firestore();
+    const adminDb = dbOf(testEnv.authenticatedContext('adm', claims.admin(ADMIN_EMAIL)));
     await assertFails(
       setDoc(doc(adminDb, 'observationWindows/adm-std'), {
         ...base,
@@ -246,7 +242,7 @@ describe('observationWindows rules', () => {
         defaultObservationType: 'Standard',
       }),
     );
-    const fullDb = testEnv.authenticatedContext('full', claims.fullAccess(FULL_EMAIL)).firestore();
+    const fullDb = dbOf(testEnv.authenticatedContext('full', claims.fullAccess(FULL_EMAIL)));
     await assertFails(
       setDoc(doc(fullDb, 'observationWindows/full-1'), {
         ...base,
@@ -257,16 +253,14 @@ describe('observationWindows rules', () => {
   });
 
   it('a different PE cannot update someone else’s window', async () => {
-    const db = testEnv
-      .authenticatedContext('pe2', claims.peerEval('pe2@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe2', claims.peerEval('pe2@orono.k12.mn.us')));
     await assertFails(
       setDoc(doc(db, 'observationWindows/w1'), { status: 'cancelled' }, { merge: true }),
     );
   });
 
   it('observer can update allowlisted cosmetic fields on their window', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertSucceeds(
       setDoc(
         doc(db, 'observationWindows/w1'),
@@ -282,14 +276,14 @@ describe('observationWindows rules', () => {
   });
 
   it('observer CANNOT change window status directly (must go through the cancel Function)', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(
       setDoc(doc(db, 'observationWindows/w1'), { status: 'cancelled' }, { merge: true }),
     );
   });
 
   it('observer CANNOT rewrite invitedEmails / peBusyIntervals / dayCounts', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(
       setDoc(doc(db, 'observationWindows/w1'), { invitedEmails: [OTHER_EMAIL] }, { merge: true }),
     );
@@ -310,23 +304,23 @@ describe('observationWindows rules', () => {
   });
 
   it('Full Access (oversight) can still change any window field directly', async () => {
-    const db = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertSucceeds(
       setDoc(doc(db, 'observationWindows/w1'), { status: 'cancelled' }, { merge: true }),
     );
   });
 
   it("building Administrators and Admin Console users CANNOT change someone else's window", async () => {
-    const admin = testEnv.authenticatedContext('a', claims.admin()).firestore();
+    const admin = dbOf(testEnv.authenticatedContext('a', claims.admin()));
     await assertFails(
       setDoc(doc(admin, 'observationWindows/w1'), { status: 'cancelled' }, { merge: true }),
     );
-    const consolePe = testEnv
-      .authenticatedContext('cpe', {
+    const consolePe = dbOf(
+      testEnv.authenticatedContext('cpe', {
         ...claims.peerEval('consolepe@orono.k12.mn.us'),
         isAdmin: true,
-      })
-      .firestore();
+      }),
+    );
     await assertFails(
       setDoc(doc(consolePe, 'observationWindows/w1'), { status: 'cancelled' }, { merge: true }),
     );
@@ -334,7 +328,7 @@ describe('observationWindows rules', () => {
   });
 
   it('invited staff can read a slot', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
     await assertSucceeds(getDoc(doc(db, 'observationWindows/w1/slots/high-school-2026-05-20-p1')));
   });
 
@@ -355,17 +349,17 @@ describe('observationWindows rules', () => {
     });
 
     it('invited staff can get their own booked slot', async () => {
-      const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+      const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
       await assertSucceeds(getDoc(doc(db, 'observationWindows/w1/slots/mine')));
     });
 
     it("invited staff cannot get a co-invitee's booked slot", async () => {
-      const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+      const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
       await assertFails(getDoc(doc(db, 'observationWindows/w1/slots/theirs')));
     });
 
     it('invited staff can list only open and blocked slots', async () => {
-      const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+      const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
       const slots = collection(db, 'observationWindows/w1/slots');
       await assertSucceeds(getDocs(query(slots, where('status', 'in', ['available', 'blocked']))));
       await assertFails(getDocs(slots));
@@ -373,18 +367,18 @@ describe('observationWindows rules', () => {
     });
 
     it('special access can list every slot', async () => {
-      const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+      const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
       await assertSucceeds(getDocs(collection(db, 'observationWindows/w1/slots')));
     });
   });
 
   it('non-invited staff cannot read a slot', async () => {
-    const db = testEnv.authenticatedContext('o', claims.teacher(OTHER_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('o', claims.teacher(OTHER_EMAIL)));
     await assertFails(getDoc(doc(db, 'observationWindows/w1/slots/high-school-2026-05-20-p1')));
   });
 
   it('staff cannot write a slot directly', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
     await assertFails(
       setDoc(
         doc(db, 'observationWindows/w1/slots/high-school-2026-05-20-p1'),
@@ -395,26 +389,26 @@ describe('observationWindows rules', () => {
   });
 
   it('owner can read their own preference', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
     await assertSucceeds(
       getDoc(doc(db, 'observationWindows/w1/preferences/teacher@orono.k12.mn.us')),
     );
   });
 
   it('observer can read an invitee preference', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertSucceeds(
       getDoc(doc(db, 'observationWindows/w1/preferences/teacher@orono.k12.mn.us')),
     );
   });
 
   it('unrelated staff cannot read a preference', async () => {
-    const db = testEnv.authenticatedContext('o', claims.teacher(OTHER_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('o', claims.teacher(OTHER_EMAIL)));
     await assertFails(getDoc(doc(db, 'observationWindows/w1/preferences/teacher@orono.k12.mn.us')));
   });
 
   it('staff cannot write a preference directly', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
     await assertFails(
       setDoc(
         doc(db, 'observationWindows/w1/preferences/teacher@orono.k12.mn.us'),
@@ -442,17 +436,17 @@ describe('windowInviteViews rules', () => {
   });
 
   it('an invitee can read their own view', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
     await assertSucceeds(getDoc(doc(db, `windowInviteViews/w1_${INVITED_EMAIL}`)));
   });
 
   it('an invitee cannot read a co-invitee’s view', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
     await assertFails(getDoc(doc(db, `windowInviteViews/w1_${OTHER_EMAIL}`)));
   });
 
   it('the dashboard query for your own email succeeds; an unfiltered list fails', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
     await assertSucceeds(
       getDocs(
         query(
@@ -469,12 +463,12 @@ describe('windowInviteViews rules', () => {
   });
 
   it('an invitee can get their own view id before it exists (not-found, not denied)', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
     await assertSucceeds(getDoc(doc(db, `windowInviteViews/w2_${INVITED_EMAIL}`)));
   });
 
   it('nobody can probe someone else’s missing view id', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
     await assertFails(getDoc(doc(db, `windowInviteViews/w2_${OTHER_EMAIL}`)));
     // A suffix match alone is not enough: the id must end in "_" + the caller's email.
     await assertFails(getDoc(doc(db, `windowInviteViews/w2x${INVITED_EMAIL}`)));
@@ -487,21 +481,21 @@ describe('windowInviteViews rules', () => {
       status: 'open',
       entries: [],
     });
-    const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
     await assertFails(getDoc(doc(db, `windowInviteViews/w3_${INVITED_EMAIL}`)));
   });
 
   it('special access can read any view (evaluator checklist)', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertSucceeds(getDoc(doc(db, `windowInviteViews/w1_${OTHER_EMAIL}`)));
   });
 
   it('nobody writes a view from the client', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(INVITED_EMAIL)));
     await assertFails(
       setDoc(doc(db, `windowInviteViews/w1_${INVITED_EMAIL}`), { email: INVITED_EMAIL }),
     );
-    const pe = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const pe = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(setDoc(doc(pe, `windowInviteViews/w2_${PE_EMAIL}`), { email: PE_EMAIL }));
   });
 });
