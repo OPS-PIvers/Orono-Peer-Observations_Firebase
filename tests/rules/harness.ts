@@ -1,5 +1,10 @@
-import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, setDoc } from 'firebase/firestore';
+import {
+  initializeTestEnvironment,
+  type RulesTestContext,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import { Firestore, doc, setDoc } from 'firebase/firestore';
+import type { FirebaseStorage } from 'firebase/storage';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -8,6 +13,45 @@ import { resolve } from 'node:path';
  * the same Firestore emulator instance, projectId, and rules path are used
  * across the suite.
  */
+
+/**
+ * @firebase/rules-unit-testing hands back compat (v8-style) Firestore and
+ * Storage objects. The modular functions (`doc`, `ref`, ...) accept those only
+ * because they unwrap `_delegate` at runtime (getModularInstance), which the
+ * types don't say. These helpers do that same unwrap up front, so every test
+ * works with a real modular instance and the types match what runs.
+ */
+function delegateOf(compat: object): unknown {
+  return Reflect.get(compat, '_delegate');
+}
+
+/** The modular Firestore behind a test context. */
+export function dbOf(ctx: RulesTestContext): Firestore {
+  const db = delegateOf(ctx.firestore());
+  if (!(db instanceof Firestore)) {
+    throw new Error('rules-unit-testing returned a Firestore without a modular _delegate');
+  }
+  return db;
+}
+
+function isModularStorage(value: unknown): value is FirebaseStorage {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'app' in value &&
+    'maxUploadRetryTime' in value &&
+    'maxOperationRetryTime' in value
+  );
+}
+
+/** The modular Storage behind a test context. */
+export function storageOf(ctx: RulesTestContext): FirebaseStorage {
+  const storage = delegateOf(ctx.storage());
+  if (!isModularStorage(storage)) {
+    throw new Error('rules-unit-testing returned a Storage without a modular _delegate');
+  }
+  return storage;
+}
 
 export const PROJECT_ID = 'peer-evaluator-rubric-rules-test';
 
@@ -35,7 +79,7 @@ export async function seedFullAccessStaff(
   email = 'fullaccess@orono.k12.mn.us',
 ): Promise<void> {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), 'staff', email), { email, role: 'full-access' });
+    await setDoc(doc(dbOf(ctx), 'staff', email), { email, role: 'full-access' });
   });
 }
 
@@ -52,7 +96,7 @@ export async function seedClaimStaff(testEnv: RulesTestEnvironment): Promise<voi
   };
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     for (const [email, role] of Object.entries(docs)) {
-      await setDoc(doc(ctx.firestore(), 'staff', email), { email, role });
+      await setDoc(doc(dbOf(ctx), 'staff', email), { email, role });
     }
   });
 }

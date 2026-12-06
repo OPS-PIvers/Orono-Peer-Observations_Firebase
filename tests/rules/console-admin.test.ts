@@ -5,7 +5,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import { claims, setupTestEnv } from './harness.js';
+import { claims, setupTestEnv, dbOf } from './harness.js';
 
 /**
  * Building Administrators carry the isAdmin claim (observations, windows)
@@ -57,7 +57,7 @@ beforeEach(async () => {
 
 async function seed(path: string, data: Record<string, unknown>) {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), path), data);
+    await setDoc(doc(dbOf(ctx), path), data);
   });
 }
 
@@ -76,10 +76,9 @@ function teacher(email: string, buildings: string[]) {
   };
 }
 
-const principalDb = () =>
-  testEnv.authenticatedContext('principal', claims.admin(PRINCIPAL)).firestore();
+const principalDb = () => dbOf(testEnv.authenticatedContext('principal', claims.admin(PRINCIPAL)));
 const consolePrincipalDb = () =>
-  testEnv.authenticatedContext('console', claims.admin(CONSOLE_PRINCIPAL)).firestore();
+  dbOf(testEnv.authenticatedContext('console', claims.admin(CONSOLE_PRINCIPAL)));
 
 describe('console-only collections', () => {
   it('building Administrator cannot write them', async () => {
@@ -122,9 +121,9 @@ describe('AI usage collections', () => {
   });
 
   it('building Administrators and teachers cannot read them', async () => {
-    const teacherDb = testEnv
-      .authenticatedContext('ann', claims.teacher('ann@orono.k12.mn.us'))
-      .firestore();
+    const teacherDb = dbOf(
+      testEnv.authenticatedContext('ann', claims.teacher('ann@orono.k12.mn.us')),
+    );
     for (const db of [principalDb(), teacherDb]) {
       await assertFails(getDoc(doc(db, 'aiUsageDaily/2026-10-12')));
       await assertFails(getDoc(doc(db, 'aiUsageEvents/e1')));
@@ -288,13 +287,13 @@ describe('revoked console access with a pre-revocation token', () => {
 
   it('a teacher whose hasAdminAccess was removed loses the console', async () => {
     // Live doc: plain teacher (hasAdminAccess: false). Token: still isAdmin.
-    const db = testEnv
-      .authenticatedContext('ann', {
+    const db = dbOf(
+      testEnv.authenticatedContext('ann', {
         ...claims.teacher(ANN),
         hasSpecialAccess: true,
         isAdmin: true,
-      })
-      .firestore();
+      }),
+    );
     await assertFails(updateDoc(doc(db, `staff/${ANN}`), { hasAdminAccess: true }));
     await assertFails(updateDoc(doc(db, `staff/${ANN}`), { role: 'full-access' }));
     await assertFails(updateDoc(doc(db, 'staff/hal@orono.k12.mn.us'), { canViewAs: true }));
@@ -306,7 +305,7 @@ describe('revoked console access with a pre-revocation token', () => {
 
   it('a demoted Full Access user loses the console', async () => {
     await seed(`staff/${FA}`, teacher(FA, ['OMS']));
-    const db = testEnv.authenticatedContext('fa', claims.fullAccess(FA)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess(FA)));
     await assertFails(updateDoc(doc(db, `staff/${FA}`), { role: 'full-access' }));
     await assertFails(updateDoc(doc(db, `staff/${FA}`), { hasAdminAccess: true }));
     await assertFails(deleteDoc(doc(db, 'staff/hal@orono.k12.mn.us')));
@@ -328,16 +327,16 @@ describe('revoked console access with a pre-revocation token', () => {
 
   it('a live Full Access or hasAdminAccess doc keeps the console', async () => {
     await seed(`staff/${FA}`, { ...teacher(FA, ['OMS']), role: 'full-access' });
-    const faDb = testEnv.authenticatedContext('fa', claims.fullAccess(FA)).firestore();
+    const faDb = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess(FA)));
     await assertSucceeds(setDoc(doc(faDb, 'roles/new'), { displayName: 'New' }));
     await seed(`staff/${ANN}`, { ...teacher(ANN, ['OMS']), hasAdminAccess: true });
-    const annDb = testEnv
-      .authenticatedContext('ann', {
+    const annDb = dbOf(
+      testEnv.authenticatedContext('ann', {
         ...claims.teacher(ANN),
         hasSpecialAccess: true,
         isAdmin: true,
-      })
-      .firestore();
+      }),
+    );
     await assertSucceeds(setDoc(doc(annDb, 'rubrics/new'), { displayName: 'New' }));
   });
 });

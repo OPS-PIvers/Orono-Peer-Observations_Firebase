@@ -5,7 +5,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { collectionGroup, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
-import { claims, seedFullAccessStaff, seedClaimStaff, setupTestEnv } from './harness.js';
+import { claims, seedFullAccessStaff, seedClaimStaff, setupTestEnv, dbOf } from './harness.js';
 
 let testEnv: RulesTestEnvironment;
 
@@ -23,7 +23,7 @@ beforeEach(async () => {
 
 async function seed(path: string, data: Record<string, unknown>) {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), path), data);
+    await setDoc(doc(dbOf(ctx), path), data);
   });
 }
 
@@ -41,21 +41,17 @@ describe('/modules/{id}/items — read gated by assignment, write admin-only', (
   });
 
   it('assigned staff can read an item', async () => {
-    const db = testEnv
-      .authenticatedContext('a', claims.teacher('assigned@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('a', claims.teacher('assigned@orono.k12.mn.us')));
     await assertSucceeds(getDoc(doc(db, 'modules/mentor/items/i1')));
   });
 
   it('unassigned staff cannot read an item', async () => {
-    const db = testEnv
-      .authenticatedContext('o', claims.teacher('other@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('o', claims.teacher('other@orono.k12.mn.us')));
     await assertFails(getDoc(doc(db, 'modules/mentor/items/i1')));
   });
 
   it('admin can read and write items', async () => {
-    const db = testEnv.authenticatedContext('admin', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('admin', claims.fullAccess()));
     await assertSucceeds(getDoc(doc(db, 'modules/mentor/items/i1')));
     await assertSucceeds(
       setDoc(doc(db, 'modules/mentor/items/i2'), {
@@ -69,7 +65,7 @@ describe('/modules/{id}/items — read gated by assignment, write admin-only', (
   });
 
   it('admin cannot write items outside /modules (e.g. under an observation)', async () => {
-    const db = testEnv.authenticatedContext('admin', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('admin', claims.fullAccess()));
     await assertFails(
       setDoc(doc(db, 'observations/a/items/b'), {
         observerEmail: 'admin@orono.k12.mn.us',
@@ -80,9 +76,7 @@ describe('/modules/{id}/items — read gated by assignment, write admin-only', (
   });
 
   it('assigned staff cannot write items', async () => {
-    const db = testEnv
-      .authenticatedContext('a', claims.teacher('assigned@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('a', claims.teacher('assigned@orono.k12.mn.us')));
     await assertFails(
       setDoc(doc(db, 'modules/mentor/items/i3'), {
         itemId: 'i3',
@@ -164,89 +158,67 @@ describe('/modules/{id}/items — auto-enable grants access by status/year', () 
   });
 
   it('year-1 non-summative staff matches the planning status rule', async () => {
-    const db = testEnv
-      .authenticatedContext('l', claims.teacher('low1@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('l', claims.teacher('low1@orono.k12.mn.us')));
     await assertSucceeds(getDoc(doc(db, 'modules/planning/items/i3')));
   });
 
   it('year-2 non-summative staff is developing, not planning', async () => {
-    const db = testEnv
-      .authenticatedContext('y2l', claims.teacher('y2low@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('y2l', claims.teacher('y2low@orono.k12.mn.us')));
     await assertFails(getDoc(doc(db, 'modules/planning/items/i3')));
   });
 
   it('a summative year-1 staff is high cycle, not planning', async () => {
-    const db = testEnv
-      .authenticatedContext('y1h', claims.teacher('y1high@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('y1h', claims.teacher('y1high@orono.k12.mn.us')));
     await assertFails(getDoc(doc(db, 'modules/planning/items/i3')));
   });
 
   it('a legacy low-cycle module still reaches both planning and developing staff', async () => {
-    const planning = testEnv
-      .authenticatedContext('l', claims.teacher('low1@orono.k12.mn.us'))
-      .firestore();
+    const planning = dbOf(
+      testEnv.authenticatedContext('l', claims.teacher('low1@orono.k12.mn.us')),
+    );
     await assertSucceeds(getDoc(doc(planning, 'modules/legacy-low/items/i4')));
-    const developing = testEnv
-      .authenticatedContext('y2l', claims.teacher('y2low@orono.k12.mn.us'))
-      .firestore();
+    const developing = dbOf(
+      testEnv.authenticatedContext('y2l', claims.teacher('y2low@orono.k12.mn.us')),
+    );
     await assertSucceeds(getDoc(doc(developing, 'modules/legacy-low/items/i4')));
   });
 
   it('a legacy low-cycle module does not leak to high-cycle or probationary staff', async () => {
-    const high = testEnv
-      .authenticatedContext('h', claims.teacher('high2@orono.k12.mn.us'))
-      .firestore();
+    const high = dbOf(testEnv.authenticatedContext('h', claims.teacher('high2@orono.k12.mn.us')));
     await assertFails(getDoc(doc(high, 'modules/legacy-low/items/i4')));
-    const prob = testEnv
-      .authenticatedContext('p', claims.teacher('prob@orono.k12.mn.us'))
-      .firestore();
+    const prob = dbOf(testEnv.authenticatedContext('p', claims.teacher('prob@orono.k12.mn.us')));
     await assertFails(getDoc(doc(prob, 'modules/legacy-low/items/i4')));
   });
 
   it('high-cycle staff reads a status-matched module item (not in their array)', async () => {
-    const db = testEnv
-      .authenticatedContext('h', claims.teacher('high2@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('h', claims.teacher('high2@orono.k12.mn.us')));
     await assertSucceeds(getDoc(doc(db, 'modules/high-cycle/items/i1')));
   });
 
   it('year-2 staff reads a year-matched module item', async () => {
-    const db = testEnv
-      .authenticatedContext('h', claims.teacher('high2@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('h', claims.teacher('high2@orono.k12.mn.us')));
     await assertSucceeds(getDoc(doc(db, 'modules/year2/items/i2')));
   });
 
   it('probationary year-5 staff matches display year 2', async () => {
-    const db = testEnv
-      .authenticatedContext('p', claims.teacher('prob@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('p', claims.teacher('prob@orono.k12.mn.us')));
     await assertSucceeds(getDoc(doc(db, 'modules/year2/items/i2')));
   });
 
   it('non-matching staff is denied a status-only module item', async () => {
-    const db = testEnv
-      .authenticatedContext('l', claims.teacher('low1@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('l', claims.teacher('low1@orono.k12.mn.us')));
     await assertFails(getDoc(doc(db, 'modules/high-cycle/items/i1')));
   });
 
   it('cross-dimension isolation: a year match does not grant a status-rule module', async () => {
-    const db = testEnv
-      .authenticatedContext('y2l', claims.teacher('y2low@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('y2l', claims.teacher('y2low@orono.k12.mn.us')));
     // year 2 (matches the year2 module) but low cycle — denied the status=high module
     await assertFails(getDoc(doc(db, 'modules/high-cycle/items/i1')));
     await assertSucceeds(getDoc(doc(db, 'modules/year2/items/i2')));
   });
 
   it('cross-dimension isolation: a status match does not grant a year-rule module', async () => {
-    const db = testEnv
-      .authenticatedContext('y1h', claims.teacher('y1high@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('y1h', claims.teacher('y1high@orono.k12.mn.us')));
     // high cycle (matches the high-cycle module) but year 1 — denied the year=2 module
     await assertFails(getDoc(doc(db, 'modules/year2/items/i2')));
     await assertSucceeds(getDoc(doc(db, 'modules/high-cycle/items/i1')));
@@ -278,41 +250,35 @@ describe('/modules/{id}/items — auto-enable grants access by status/year', () 
     });
 
     it('a stored status wins over the legacy year/summativeYear derivation', async () => {
-      const high = testEnv
-        .authenticatedContext('sh', claims.teacher('storedhigh@orono.k12.mn.us'))
-        .firestore();
+      const high = dbOf(
+        testEnv.authenticatedContext('sh', claims.teacher('storedhigh@orono.k12.mn.us')),
+      );
       await assertSucceeds(getDoc(doc(high, 'modules/high-cycle/items/i1')));
       await assertFails(getDoc(doc(high, 'modules/legacy-low/items/i4')));
 
-      const planning = testEnv
-        .authenticatedContext('y3p', claims.teacher('y3plan@orono.k12.mn.us'))
-        .firestore();
+      const planning = dbOf(
+        testEnv.authenticatedContext('y3p', claims.teacher('y3plan@orono.k12.mn.us')),
+      );
       await assertSucceeds(getDoc(doc(planning, 'modules/planning/items/i3')));
       await assertFails(getDoc(doc(planning, 'modules/high-cycle/items/i1')));
     });
 
     it('a stored non-probationary status on a P-year is not probationary', async () => {
-      const db = testEnv
-        .authenticatedContext('p2d', claims.teacher('p2dev@orono.k12.mn.us'))
-        .firestore();
+      const db = dbOf(testEnv.authenticatedContext('p2d', claims.teacher('p2dev@orono.k12.mn.us')));
       // Developing → the legacy low module applies, high cycle does not.
       await assertSucceeds(getDoc(doc(db, 'modules/legacy-low/items/i4')));
       await assertFails(getDoc(doc(db, 'modules/high-cycle/items/i1')));
     });
 
     it('a stored status leaves year matching alone', async () => {
-      const db = testEnv
-        .authenticatedContext('p2d', claims.teacher('p2dev@orono.k12.mn.us'))
-        .firestore();
+      const db = dbOf(testEnv.authenticatedContext('p2d', claims.teacher('p2dev@orono.k12.mn.us')));
       // Stored year 5 still displays as year 2, whatever the status.
       await assertSucceeds(getDoc(doc(db, 'modules/year2/items/i2')));
     });
   });
 
   it('a matching staff can run the dashboard collectionGroup query for the auto module', async () => {
-    const db = testEnv
-      .authenticatedContext('h', claims.teacher('high2@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('h', claims.teacher('high2@orono.k12.mn.us')));
     await assertSucceeds(
       getDocs(
         query(
@@ -331,7 +297,7 @@ describe('/staff/{email}/moduleProgress — own progress only', () => {
   });
 
   it('a staff member can write their own progress', async () => {
-    const db = testEnv.authenticatedContext('me', claims.teacher('me@orono.k12.mn.us')).firestore();
+    const db = dbOf(testEnv.authenticatedContext('me', claims.teacher('me@orono.k12.mn.us')));
     await assertSucceeds(
       setDoc(doc(db, 'staff/me@orono.k12.mn.us/moduleProgress/i1'), {
         itemId: 'i1',
@@ -342,7 +308,7 @@ describe('/staff/{email}/moduleProgress — own progress only', () => {
   });
 
   it("a staff member cannot write someone else's progress", async () => {
-    const db = testEnv.authenticatedContext('me', claims.teacher('me@orono.k12.mn.us')).firestore();
+    const db = dbOf(testEnv.authenticatedContext('me', claims.teacher('me@orono.k12.mn.us')));
     await assertFails(
       setDoc(doc(db, 'staff/other@orono.k12.mn.us/moduleProgress/i1'), {
         itemId: 'i1',
@@ -358,7 +324,7 @@ describe('/staff/{email}/moduleProgress — own progress only', () => {
       moduleId: 'mentor',
       status: 'done',
     });
-    const db = testEnv.authenticatedContext('admin', claims.admin()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('admin', claims.admin()));
     await assertSucceeds(getDoc(doc(db, 'staff/me@orono.k12.mn.us/moduleProgress/i1')));
   });
 });
@@ -389,9 +355,7 @@ describe('module items — collectionGroup query (the dashboard access path)', (
   });
 
   it('assigned staff can query materials scoped to their assigned module', async () => {
-    const db = testEnv
-      .authenticatedContext('a', claims.teacher('assigned@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('a', claims.teacher('assigned@orono.k12.mn.us')));
     await assertSucceeds(
       getDocs(
         query(
@@ -404,9 +368,7 @@ describe('module items — collectionGroup query (the dashboard access path)', (
   });
 
   it('staff cannot query materials of a module they are not assigned', async () => {
-    const db = testEnv
-      .authenticatedContext('a', claims.teacher('assigned@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('a', claims.teacher('assigned@orono.k12.mn.us')));
     await assertFails(
       getDocs(
         query(
@@ -419,7 +381,7 @@ describe('module items — collectionGroup query (the dashboard access path)', (
   });
 
   it('admin can query materials across modules', async () => {
-    const db = testEnv.authenticatedContext('admin', claims.admin()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('admin', claims.admin()));
     await assertSucceeds(
       getDocs(
         query(

@@ -15,7 +15,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { claims, setupTestEnv } from './harness.js';
+import { claims, setupTestEnv, dbOf } from './harness.js';
 
 let testEnv: RulesTestEnvironment;
 
@@ -37,7 +37,7 @@ const OTHER_TEACHER_EMAIL = 'teacher2@orono.k12.mn.us';
 /** A view as onObservationTeacherView writes it (all sharing off). */
 async function seedView(id: string, overrides: Record<string, unknown> = {}) {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), 'teacherViews', id), {
+    await setDoc(doc(dbOf(ctx), 'teacherViews', id), {
       observationId: id,
       observerEmail: PE_EMAIL,
       observedEmail: OBSERVED_EMAIL,
@@ -51,7 +51,7 @@ async function seedView(id: string, overrides: Record<string, unknown> = {}) {
 }
 
 const teacherDb = () =>
-  testEnv.authenticatedContext('teacher', claims.teacher(OBSERVED_EMAIL)).firestore();
+  dbOf(testEnv.authenticatedContext('teacher', claims.teacher(OBSERVED_EMAIL)));
 
 describe('teacherViews: read access', () => {
   it('observed teacher can get their view', async () => {
@@ -75,7 +75,7 @@ describe('teacherViews: read access', () => {
   });
 
   it('another teacher cannot get or list it', async () => {
-    const db = testEnv.authenticatedContext('t2', claims.teacher(OTHER_TEACHER_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t2', claims.teacher(OTHER_TEACHER_EMAIL)));
     await assertFails(getDoc(doc(db, 'teacherViews/obs1')));
     await assertFails(
       getDocs(query(collection(db, 'teacherViews'), where('observedEmail', '==', OBSERVED_EMAIL))),
@@ -83,22 +83,22 @@ describe('teacherViews: read access', () => {
   });
 
   it('the observer cannot read it (they read the observation itself)', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(getDoc(doc(db, 'teacherViews/obs1')));
   });
 
   it('Full Access cannot read it (views are for the observed teacher only)', async () => {
-    const db = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertFails(getDoc(doc(db, 'teacherViews/obs1')));
   });
 
   it('an outside-domain account cannot read it', async () => {
-    const db = testEnv.authenticatedContext('out', claims.outsider).firestore();
+    const db = dbOf(testEnv.authenticatedContext('out', claims.outsider));
     await assertFails(getDoc(doc(db, 'teacherViews/obs1')));
   });
 
   it('an unauthenticated client cannot read it', async () => {
-    const db = testEnv.unauthenticatedContext().firestore();
+    const db = dbOf(testEnv.unauthenticatedContext());
     await assertFails(getDoc(doc(db, 'teacherViews/obs1')));
   });
 });
@@ -114,13 +114,13 @@ describe('teacherViews: writes are server-only', () => {
   });
 
   it('the observer cannot write it', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(updateDoc(doc(db, 'teacherViews/obs1'), { status: 'Finalized' }));
     await assertFails(deleteDoc(doc(db, 'teacherViews/obs1')));
   });
 
   it('Full Access cannot write it', async () => {
-    const db = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertFails(
       setDoc(doc(db, 'teacherViews/obs3'), { observedEmail: OBSERVED_EMAIL, status: 'Draft' }),
     );
