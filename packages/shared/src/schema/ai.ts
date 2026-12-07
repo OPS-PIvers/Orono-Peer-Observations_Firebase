@@ -60,7 +60,7 @@ export const aiModel = z
     enabled: z.boolean().default(true),
   })
   .refine((m) => MODEL_ID_PATTERNS[m.provider].test(m.id), {
-    message: 'Model id does not match the provider',
+    error: 'Model id does not match the provider',
     path: ['id'],
   });
 export type AiModel = z.infer<typeof aiModel>;

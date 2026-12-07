@@ -5,7 +5,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { getBytes, ref, uploadString } from 'firebase/storage';
-import { claims, setupTestEnv } from './harness.js';
+import { claims, setupTestEnv, storageOf } from './harness.js';
 
 let testEnv: RulesTestEnvironment;
 
@@ -22,13 +22,13 @@ const BRANDING = 'admin-uploads/branding/logo.png';
 beforeEach(async () => {
   await testEnv.clearStorage();
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await uploadString(ref(ctx.storage(), STAGED), 'staff,pii');
-    await uploadString(ref(ctx.storage(), BRANDING), 'logo');
+    await uploadString(ref(storageOf(ctx), STAGED), 'staff,pii');
+    await uploadString(ref(storageOf(ctx), BRANDING), 'logo');
   });
 });
 
 const storageAs = (uid: string, token: Record<string, unknown>) =>
-  testEnv.authenticatedContext(uid, token).storage();
+  storageOf(testEnv.authenticatedContext(uid, token));
 
 describe('admin-uploads', () => {
   it('lets a Peer Evaluator with console access read and write', async () => {

@@ -124,7 +124,7 @@ export const staffRolloverEntry = z
     toSummativeYear: z.boolean().optional(),
   })
   .refine((e) => e.toCycleStatus !== undefined || e.toSummativeYear !== undefined, {
-    message: 'toCycleStatus is required',
+    error: 'toCycleStatus is required',
     path: ['toCycleStatus'],
   });
 export type StaffRolloverEntry = z.infer<typeof staffRolloverEntry>;

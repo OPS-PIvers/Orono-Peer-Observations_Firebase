@@ -14,7 +14,7 @@ import {
   setDoc,
   where,
 } from 'firebase/firestore';
-import { claims, seedClaimStaff, setupTestEnv } from './harness.js';
+import { claims, seedClaimStaff, setupTestEnv, dbOf } from './harness.js';
 
 /**
  * Evaluator step check-offs. Readable by the staff member they belong to and
@@ -40,7 +40,7 @@ beforeEach(async () => {
   await testEnv.clearFirestore();
   await seedClaimStaff(testEnv);
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    const db = ctx.firestore();
+    const db = dbOf(ctx);
     await setDoc(doc(db, 'observations/obs1'), {
       observerEmail: PE_EMAIL,
       observedEmail: TEACHER_EMAIL,
@@ -56,13 +56,13 @@ beforeEach(async () => {
 });
 
 function asTeacher(email = TEACHER_EMAIL) {
-  return testEnv.authenticatedContext('t', claims.teacher(email)).firestore();
+  return dbOf(testEnv.authenticatedContext('t', claims.teacher(email)));
 }
 function asPe() {
-  return testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+  return dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
 }
 function asAdmin() {
-  return testEnv.authenticatedContext('admin', claims.admin()).firestore();
+  return dbOf(testEnv.authenticatedContext('admin', claims.admin()));
 }
 
 describe('observations/{id}/stepChecks', () => {
@@ -90,7 +90,7 @@ describe('observations/{id}/stepChecks', () => {
   });
 
   it('an outsider cannot read', async () => {
-    const db = testEnv.authenticatedContext('x', claims.outsider).firestore();
+    const db = dbOf(testEnv.authenticatedContext('x', claims.outsider));
     await assertFails(getDoc(doc(db, 'observations/obs1/stepChecks/preObs')));
   });
 });
@@ -121,14 +121,14 @@ describe('staff/{email}/stepChecks', () => {
 describe('dashboard window query (sign-up fix)', () => {
   beforeEach(async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), 'observationWindows/w1'), {
+      await setDoc(doc(dbOf(ctx), 'observationWindows/w1'), {
         observerEmail: PE_EMAIL,
         invitedEmails: [TEACHER_EMAIL],
         status: 'fully-booked',
         endDate: '2026-03-10',
         invitees: [],
       });
-      await setDoc(doc(ctx.firestore(), `windowInviteViews/w1_${TEACHER_EMAIL}`), {
+      await setDoc(doc(dbOf(ctx), `windowInviteViews/w1_${TEACHER_EMAIL}`), {
         windowId: 'w1',
         email: TEACHER_EMAIL,
         status: 'fully-booked',

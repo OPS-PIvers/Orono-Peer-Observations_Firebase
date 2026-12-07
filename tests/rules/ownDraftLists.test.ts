@@ -17,7 +17,7 @@ import {
 } from 'firebase/firestore';
 import { buildQuery, type CollectionConstraint } from '../../apps/web/src/hooks/collectionQuery';
 import { ownDraftGate, withGate } from '../../apps/web/src/observations/ownDraftGate';
-import { claims, seedFullAccessStaff, setupTestEnv } from './harness.js';
+import { claims, seedFullAccessStaff, setupTestEnv, dbOf } from './harness.js';
 
 /**
  * Full Access and View As readers list every observation except their own
@@ -41,7 +41,7 @@ const TEACHER = 'teacher@orono.k12.mn.us';
 
 async function seedObs(id: string, data: Record<string, unknown>) {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), 'observations', id), {
+    await setDoc(doc(dbOf(ctx), 'observations', id), {
       observerEmail: PE,
       observedEmail: TEACHER,
       observedName: 'Test Teacher',
@@ -60,7 +60,7 @@ beforeEach(async () => {
   await testEnv.clearFirestore();
   await seedFullAccessStaff(testEnv);
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), 'staff', VIEWER), {
+    await setDoc(doc(dbOf(ctx), 'staff', VIEWER), {
       email: VIEWER,
       role: 'teacher',
       isActive: true,
@@ -79,8 +79,8 @@ beforeEach(async () => {
   await seedObs('viewerFinal', { observedEmail: VIEWER, status: 'Finalized' });
 });
 
-const faDb = () => testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
-const viewerDb = () => testEnv.authenticatedContext('v', claims.teacher(VIEWER)).firestore();
+const faDb = () => dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
+const viewerDb = () => dbOf(testEnv.authenticatedContext('v', claims.teacher(VIEWER)));
 
 async function ids(db: Firestore, constraints: CollectionConstraint[]) {
   const snap = await assertSucceeds(

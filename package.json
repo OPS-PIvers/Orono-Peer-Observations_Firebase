@@ -80,12 +80,12 @@
     "google-auth-library": "^11.3.4",
     "googleapis": "^189.0.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.3",
+    "lint-staged": "^17.7.0",
     "prettier": "~3.10.2",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "typescript-eslint": "~8.72.2",
+    "typescript-eslint": "~8.74.0",
     "vitest": "^5.1.2"
   },
   "lint-staged": {

@@ -5,7 +5,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
-import { claims, seedFullAccessStaff, seedClaimStaff, setupTestEnv } from './harness.js';
+import { claims, seedFullAccessStaff, seedClaimStaff, setupTestEnv, dbOf } from './harness.js';
 
 let testEnv: RulesTestEnvironment;
 
@@ -23,12 +23,12 @@ beforeEach(async () => {
 
 describe('default-deny + domain check', () => {
   it('blocks unauthenticated reads', async () => {
-    const db = testEnv.unauthenticatedContext().firestore();
+    const db = dbOf(testEnv.unauthenticatedContext());
     await assertFails(getDoc(doc(db, 'random/whatever')));
   });
 
   it('blocks signed-in users from outside the domain', async () => {
-    const db = testEnv.authenticatedContext('outsider', claims.outsider).firestore();
+    const db = dbOf(testEnv.authenticatedContext('outsider', claims.outsider));
     await assertFails(getDoc(doc(db, 'staff/someone@gmail.com')));
   });
 });
@@ -37,9 +37,9 @@ describe('/staff', () => {
   it('lets a staff member read their own staff doc', async () => {
     const email = 'paul.ivers@orono.k12.mn.us';
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), 'staff', email), { name: 'Paul', role: 'Teacher' });
+      await setDoc(doc(dbOf(ctx), 'staff', email), { name: 'Paul', role: 'Teacher' });
     });
-    const db = testEnv.authenticatedContext('paul', claims.teacher(email)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('paul', claims.teacher(email)));
     await assertSucceeds(getDoc(doc(db, 'staff', email)));
   });
 
@@ -52,9 +52,9 @@ describe('/staff', () => {
     const me = 'a@orono.k12.mn.us';
     const other = 'b@orono.k12.mn.us';
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), 'staff', other), { name: 'B' });
+      await setDoc(doc(dbOf(ctx), 'staff', other), { name: 'B' });
     });
-    const db = testEnv.authenticatedContext('a', claims.teacher(me)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('a', claims.teacher(me)));
     await assertFails(getDoc(doc(db, 'staff', other)));
   });
 
@@ -62,20 +62,20 @@ describe('/staff', () => {
     const me = 'pe@orono.k12.mn.us';
     const other = 'b@orono.k12.mn.us';
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), 'staff', other), { name: 'B' });
+      await setDoc(doc(dbOf(ctx), 'staff', other), { name: 'B' });
     });
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(me)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(me)));
     await assertSucceeds(getDoc(doc(db, 'staff', other)));
     await assertSucceeds(getDocs(collection(db, 'staff')));
   });
 
   it('blocks teachers from listing staff', async () => {
-    const db = testEnv.authenticatedContext('a', claims.teacher()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('a', claims.teacher()));
     await assertFails(getDocs(collection(db, 'staff')));
   });
 
   it('lets admins create + update staff', async () => {
-    const db = testEnv.authenticatedContext('admin', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('admin', claims.fullAccess()));
     await assertSucceeds(
       setDoc(doc(db, 'staff/new@orono.k12.mn.us'), {
         name: 'New',
@@ -90,7 +90,7 @@ describe('/staff', () => {
   });
 
   it('blocks PEs from writing staff', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval()));
     await assertFails(
       setDoc(doc(db, 'staff/x@orono.k12.mn.us'), { name: 'X', role: 'Teacher', year: 1 }),
     );

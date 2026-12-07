@@ -14,7 +14,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { claims, setupTestEnv } from './harness.js';
+import { claims, setupTestEnv, dbOf } from './harness.js';
 
 /**
  * Archived staff (isActive: false on their live staff doc) keep the role and
@@ -61,7 +61,7 @@ beforeEach(async () => {
 
 async function seed(path: string, data: Record<string, unknown>) {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), path), data);
+    await setDoc(doc(dbOf(ctx), path), data);
   });
 }
 
@@ -75,7 +75,7 @@ async function staff(email: string, role: string, isActive: boolean | undefined,
   });
 }
 
-const faDb = () => testEnv.authenticatedContext('fa', claims.fullAccess(FA)).firestore();
+const faDb = () => dbOf(testEnv.authenticatedContext('fa', claims.fullAccess(FA)));
 
 describe('archived Full Access caller whose token still says full-access', () => {
   beforeEach(async () => {
@@ -133,7 +133,7 @@ describe('active and legacy Full Access callers keep oversight', () => {
 
   it('a 500-write batch from a hasAdminAccess Administrator still commits', async () => {
     await staff(PRINCIPAL, 'administrator', true, { hasAdminAccess: true });
-    const db = testEnv.authenticatedContext('principal', claims.admin(PRINCIPAL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('principal', claims.admin(PRINCIPAL)));
     const batch = writeBatch(db);
     for (let i = 0; i < 500; i++) {
       batch.set(doc(db, `roles/role${i}`), { displayName: `Role ${i}` }, { merge: true });
@@ -150,7 +150,7 @@ describe('active and legacy Full Access callers keep oversight', () => {
 describe('other archived elevated callers', () => {
   it('a Peer Evaluator loses roster reads and observation create', async () => {
     await staff(PE, 'peer-evaluator', false);
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE)));
     await assertFails(getDocs(collection(db, 'staff')));
     await assertFails(
       setDoc(doc(db, 'observations/new'), {
@@ -164,16 +164,14 @@ describe('other archived elevated callers', () => {
 
   it('a hasAdminAccess Peer Evaluator loses Admin Console writes', async () => {
     await staff(CONSOLE_PE, 'peer-evaluator', false, { hasAdminAccess: true });
-    const db = testEnv
-      .authenticatedContext('consolepe', claims.peerEvalConsole(CONSOLE_PE))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('consolepe', claims.peerEvalConsole(CONSOLE_PE)));
     await assertFails(setDoc(doc(db, 'roles/new-role'), { displayName: 'New' }));
     await assertFails(updateDoc(doc(db, `staff/${TEACHER}`), { name: 'Renamed' }));
   });
 
   it('a building Administrator loses staff edits in their building', async () => {
     await staff(PRINCIPAL, 'administrator', false);
-    const db = testEnv.authenticatedContext('principal', claims.admin(PRINCIPAL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('principal', claims.admin(PRINCIPAL)));
     await assertFails(getDocs(collection(db, 'staff')));
     await assertFails(updateDoc(doc(db, `staff/${TEACHER}`), { name: 'Renamed' }));
   });
@@ -207,7 +205,7 @@ describe('archived observers lose their own observations', () => {
     });
   });
 
-  const peDb = () => testEnv.authenticatedContext('pe', claims.peerEval(PE)).firestore();
+  const peDb = () => dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE)));
 
   it("can't read or edit observations they own or co-observe", async () => {
     const db = peDb();
@@ -233,7 +231,7 @@ describe('archived observers lose their own observations', () => {
   it('the observed teacher still reads the observation once Finalized', async () => {
     // A Draft reaches the teacher only through /teacherViews (Draft
     // privacy); the observer being archived changes nothing for them.
-    const db = testEnv.authenticatedContext('t', claims.teacher(TEACHER)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(TEACHER)));
     await assertFails(getDoc(doc(db, 'observations/mine')));
     await seed('observations/mine', {
       observerEmail: PE,
@@ -257,7 +255,7 @@ describe('archived observers lose their own observations', () => {
 describe('demo-edit session whose driver was archived', () => {
   const DRIVER = 'viewer@orono.k12.mn.us';
   const session = () =>
-    testEnv.authenticatedContext('pe', { ...claims.peerEval(PE), demoEditBy: DRIVER }).firestore();
+    dbOf(testEnv.authenticatedContext('pe', { ...claims.peerEval(PE), demoEditBy: DRIVER }));
 
   beforeEach(async () => {
     await staff(PE, 'peer-evaluator', true, { isDemo: true });
@@ -280,8 +278,7 @@ describe('archived observers lose step checks, window preferences and question s
   const OBSERVER = 'observer@orono.k12.mn.us';
   const CO_OBSERVER = 'coobserver@orono.k12.mn.us';
   const PREF = `observationWindows/w1/preferences/${TEACHER}`;
-  const db = (email: string) =>
-    testEnv.authenticatedContext(email, claims.teacher(email)).firestore();
+  const db = (email: string) => dbOf(testEnv.authenticatedContext(email, claims.teacher(email)));
 
   beforeEach(async () => {
     await seed('observations/obs2', {
@@ -321,7 +318,7 @@ describe('archived observers lose step checks, window preferences and question s
   it("question sets: an archived building Administrator can't write their building's set", async () => {
     await seed('buildings/oms', { buildingId: 'oms', displayName: 'OMS' });
     await staff(PRINCIPAL, 'administrator', false);
-    const adminDb = testEnv.authenticatedContext('p', claims.admin(PRINCIPAL)).firestore();
+    const adminDb = dbOf(testEnv.authenticatedContext('p', claims.admin(PRINCIPAL)));
     const question = {
       questionId: 'q-oms',
       text: 'What are you hoping to see?',
@@ -344,7 +341,7 @@ describe('archived observers lose step checks, window preferences and question s
 describe('Full Access claims that no longer belong to the caller', () => {
   const fullAccess = { role: 'full-access', hasSpecialAccess: true, isAdmin: true };
   const ctx = (token: Record<string, unknown>) =>
-    testEnv.authenticatedContext('moved', { email_verified: true, ...token }).firestore();
+    dbOf(testEnv.authenticatedContext('moved', { email_verified: true, ...token }));
 
   it('refuses claims issued for another email', async () => {
     await staff(FA, 'full-access', true);

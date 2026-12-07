@@ -5,7 +5,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import { claims, seedFullAccessStaff, setupTestEnv } from './harness.js';
+import { claims, seedFullAccessStaff, setupTestEnv, dbOf } from './harness.js';
 
 let testEnv: RulesTestEnvironment;
 
@@ -22,7 +22,7 @@ beforeEach(async () => {
   await testEnv.clearFirestore();
   await seedFullAccessStaff(testEnv);
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    const db = ctx.firestore();
+    const db = dbOf(ctx);
     await setDoc(doc(db, 'staff', ADMIN), { role: 'administrator', buildings: ['High School'] });
     await setDoc(doc(db, 'buildings', 'ohs'), { buildingId: 'ohs', displayName: 'High School' });
     await setDoc(doc(db, 'buildings', 'oms'), { buildingId: 'oms', displayName: 'Middle School' });
@@ -53,7 +53,7 @@ function question(buildingId: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
-const adminDb = () => testEnv.authenticatedContext('admin', claims.admin(ADMIN)).firestore();
+const adminDb = () => dbOf(testEnv.authenticatedContext('admin', claims.admin(ADMIN)));
 
 describe("workProductQuestions: building Administrators manage their buildings' sets", () => {
   it('can create, edit, deactivate and delete in their own building set', async () => {
@@ -90,13 +90,13 @@ describe("workProductQuestions: building Administrators manage their buildings' 
   });
 
   it('Peer Evaluators cannot write questions; everyone can read them', async () => {
-    const pe = testEnv.authenticatedContext('pe', claims.peerEval()).firestore();
+    const pe = dbOf(testEnv.authenticatedContext('pe', claims.peerEval()));
     await assertFails(setDoc(doc(pe, 'workProductQuestions', 'z'), question('ohs')));
     await assertSucceeds(getDoc(doc(pe, 'workProductQuestions', 'mine')));
   });
 
   it('Full Access can write any set', async () => {
-    const fa = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const fa = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertSucceeds(updateDoc(doc(fa, 'workProductQuestions', 'theirs'), { text: 'OK' }));
   });
 });

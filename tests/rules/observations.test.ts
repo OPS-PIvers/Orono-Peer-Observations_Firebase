@@ -16,7 +16,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { claims, seedClaimStaff, setupTestEnv } from './harness.js';
+import { claims, seedClaimStaff, setupTestEnv, dbOf } from './harness.js';
 
 let testEnv: RulesTestEnvironment;
 
@@ -37,7 +37,7 @@ const OTHER_PE_EMAIL = 'pe2@orono.k12.mn.us';
 
 async function seedDraftObs(id: string, overrides: Record<string, unknown> = {}) {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), 'observations', id), {
+    await setDoc(doc(dbOf(ctx), 'observations', id), {
       observerEmail: PE_EMAIL,
       observedEmail: OBSERVED_EMAIL,
       observedName: 'Test Teacher',
@@ -58,16 +58,16 @@ async function seedDraftObs(id: string, overrides: Record<string, unknown> = {})
 async function consolePeDb() {
   const email = 'consolepe@orono.k12.mn.us';
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), 'staff', email), {
+    await setDoc(doc(dbOf(ctx), 'staff', email), {
       email,
       role: 'peer-evaluator',
       hasAdminAccess: true,
       isActive: true,
     });
   });
-  return testEnv
-    .authenticatedContext('consolepe', { ...claims.peerEval(email), isAdmin: true })
-    .firestore();
+  return dbOf(
+    testEnv.authenticatedContext('consolepe', { ...claims.peerEval(email), isAdmin: true }),
+  );
 }
 
 describe('observations: read access', () => {
@@ -76,42 +76,40 @@ describe('observations: read access', () => {
   });
 
   it('observer can read their own draft', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertSucceeds(getDoc(doc(db, 'observations/obs1')));
   });
 
   it('observed teacher CANNOT read a Draft observation about them (Draft privacy)', async () => {
     // Their pages read the Draft through /teacherViews instead, which holds
     // only what the observer shared (see teacherViews.test.ts).
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(getDoc(doc(db, 'observations/obs1')));
   });
 
   it('observed teacher CAN read a Finalized observation about them', async () => {
     await seedDraftObs('finalObs', { status: 'Finalized', finalizedAt: new Date() });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertSucceeds(getDoc(doc(db, 'observations/finalObs')));
   });
 
   it('different teacher cannot read', async () => {
-    const db = testEnv
-      .authenticatedContext('other', claims.teacher('other@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('other', claims.teacher('other@orono.k12.mn.us')));
     await assertFails(getDoc(doc(db, 'observations/obs1')));
   });
 
   it("building Administrator CANNOT read another observer's observation", async () => {
-    const db = testEnv.authenticatedContext('admin', claims.admin()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('admin', claims.admin()));
     await assertFails(getDoc(doc(db, 'observations/obs1')));
   });
 
   it("another PE CANNOT read someone else's observation", async () => {
-    const db = testEnv.authenticatedContext('pe2', claims.peerEval(OTHER_PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe2', claims.peerEval(OTHER_PE_EMAIL)));
     await assertFails(getDoc(doc(db, 'observations/obs1')));
   });
 
   it('Full Access (oversight) can read any observation', async () => {
-    const db = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertSucceeds(getDoc(doc(db, 'observations/obs1')));
   });
 
@@ -123,13 +121,13 @@ describe('observations: read access', () => {
 
   it('a co-observer can read it', async () => {
     await seedDraftObs('shared', { coObserverEmails: [OTHER_PE_EMAIL] });
-    const db = testEnv.authenticatedContext('pe2', claims.peerEval(OTHER_PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe2', claims.peerEval(OTHER_PE_EMAIL)));
     await assertSucceeds(getDoc(doc(db, 'observations/shared')));
   });
 
   it('observers list only their own or co-observed observations', async () => {
     await seedDraftObs('shared', { coObserverEmails: [OTHER_PE_EMAIL] });
-    const pe2 = testEnv.authenticatedContext('pe2', claims.peerEval(OTHER_PE_EMAIL)).firestore();
+    const pe2 = dbOf(testEnv.authenticatedContext('pe2', claims.peerEval(OTHER_PE_EMAIL)));
     await assertFails(getDocs(collection(pe2, 'observations')));
     await assertSucceeds(
       getDocs(query(collection(pe2, 'observations'), where('observerEmail', '==', OTHER_PE_EMAIL))),
@@ -144,7 +142,7 @@ describe('observations: read access', () => {
     );
     // Full Access lists everyone's once the query leaves out their own
     // Drafts (ownDraftLists.test.ts covers the shapes).
-    const fa = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const fa = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertFails(getDocs(collection(fa, 'observations')));
     await assertSucceeds(
       getDocs(
@@ -157,15 +155,15 @@ describe('observations: read access', () => {
   });
 
   it('PE can list their own observations; unrelated teacher cannot', async () => {
-    const peDb = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const peDb = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertSucceeds(
       getDocs(query(collection(peDb, 'observations'), where('observerEmail', '==', PE_EMAIL))),
     );
     // A teacher who is NOT the observed staff member can't list the
     // collection — list scopes per-doc to `observedEmail == auth.email`.
-    const otherDb = testEnv
-      .authenticatedContext('other', claims.teacher('other@orono.k12.mn.us'))
-      .firestore();
+    const otherDb = dbOf(
+      testEnv.authenticatedContext('other', claims.teacher('other@orono.k12.mn.us')),
+    );
     await assertFails(getDocs(collection(otherDb, 'observations')));
   });
 });
@@ -175,7 +173,7 @@ describe('observations: create', () => {
   // and the exists() check in the create rule).
   beforeEach(async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), 'staff', OBSERVED_EMAIL), {
+      await setDoc(doc(dbOf(ctx), 'staff', OBSERVED_EMAIL), {
         email: OBSERVED_EMAIL,
         role: 'teacher',
         buildings: ['OMS'],
@@ -199,11 +197,9 @@ describe('observations: create', () => {
         lastModifiedAt: new Date(),
       };
     }
-    const peDb = () => testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const peDb = () => dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     const faDb = () =>
-      testEnv
-        .authenticatedContext('fa', claims.fullAccess('fullaccess@orono.k12.mn.us'))
-        .firestore();
+      dbOf(testEnv.authenticatedContext('fa', claims.fullAccess('fullaccess@orono.k12.mn.us')));
 
     it('PE and Full Access CANNOT create for an outside address', async () => {
       await assertFails(
@@ -231,7 +227,7 @@ describe('observations: create', () => {
 
     it('PE CANNOT create for a case variant, even when a doc exists at that id', async () => {
       await testEnv.withSecurityRulesDisabled(async (ctx) => {
-        await setDoc(doc(ctx.firestore(), 'staff', 'Teacher@orono.k12.mn.us'), {
+        await setDoc(doc(dbOf(ctx), 'staff', 'Teacher@orono.k12.mn.us'), {
           email: 'Teacher@orono.k12.mn.us',
           isActive: true,
         });
@@ -243,7 +239,7 @@ describe('observations: create', () => {
   });
 
   it('PE can create an observation where they are the observer', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertSucceeds(
       setDoc(doc(db, 'observations/new1'), {
         observerEmail: PE_EMAIL,
@@ -261,7 +257,7 @@ describe('observations: create', () => {
   });
 
   it('PE cannot create an observation impersonating another observer', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(
       setDoc(doc(db, 'observations/new2'), {
         observerEmail: 'someone-else@orono.k12.mn.us',
@@ -279,7 +275,7 @@ describe('observations: create', () => {
   });
 
   it('PE cannot create an observation already Finalized', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(
       setDoc(doc(db, 'observations/new3'), {
         observerEmail: PE_EMAIL,
@@ -298,14 +294,14 @@ describe('observations: create', () => {
 
   it('Admin Console user with an observed role cannot create observations', async () => {
     // hasAdminAccess flag: isAdmin + hasSpecialAccess, but the role is observed.
-    const db = testEnv
-      .authenticatedContext('spec', {
+    const db = dbOf(
+      testEnv.authenticatedContext('spec', {
         ...claims.teacher('spec@orono.k12.mn.us'),
         role: 'instructional-specialist',
         hasSpecialAccess: true,
         isAdmin: true,
-      })
-      .firestore();
+      }),
+    );
     await assertFails(
       setDoc(doc(db, 'observations/new5'), {
         observerEmail: 'spec@orono.k12.mn.us',
@@ -341,7 +337,7 @@ describe('observations: create', () => {
 
     beforeEach(async () => {
       await testEnv.withSecurityRulesDisabled(async (ctx) => {
-        const fs = ctx.firestore();
+        const fs = dbOf(ctx);
         await setDoc(doc(fs, 'staff', ADMIN_EMAIL), {
           email: ADMIN_EMAIL,
           role: 'administrator',
@@ -359,14 +355,14 @@ describe('observations: create', () => {
     });
 
     it('building Administrator can create a Standard observation', async () => {
-      const db = testEnv.authenticatedContext('adm', claims.admin(ADMIN_EMAIL)).firestore();
+      const db = dbOf(testEnv.authenticatedContext('adm', claims.admin(ADMIN_EMAIL)));
       await assertSucceeds(
         setDoc(doc(db, 'observations/adm-std'), newObs(ADMIN_EMAIL, 'Standard')),
       );
     });
 
     it('building Administrator CANNOT create Work Product or Instructional Round', async () => {
-      const db = testEnv.authenticatedContext('adm', claims.admin(ADMIN_EMAIL)).firestore();
+      const db = dbOf(testEnv.authenticatedContext('adm', claims.admin(ADMIN_EMAIL)));
       await assertFails(
         setDoc(doc(db, 'observations/adm-wp'), newObs(ADMIN_EMAIL, 'Work Product')),
       );
@@ -378,7 +374,7 @@ describe('observations: create', () => {
     describe('who a building Administrator may observe', () => {
       async function seedObserved(email: string, fields: Record<string, unknown>) {
         await testEnv.withSecurityRulesDisabled(async (ctx) => {
-          await setDoc(doc(ctx.firestore(), 'staff', email), {
+          await setDoc(doc(dbOf(ctx), 'staff', email), {
             email,
             role: 'teacher',
             year: 2,
@@ -392,8 +388,7 @@ describe('observations: create', () => {
       function obsOf(observedEmail: string) {
         return { ...newObs(ADMIN_EMAIL, 'Standard'), observedEmail };
       }
-      const adminDb = () =>
-        testEnv.authenticatedContext('adm', claims.admin(ADMIN_EMAIL)).firestore();
+      const adminDb = () => dbOf(testEnv.authenticatedContext('adm', claims.admin(ADMIN_EMAIL)));
 
       it('allows Probationary staff in their building, including legacy docs', async () => {
         await seedObserved('p@orono.k12.mn.us', { cycleStatus: 'probationary' });
@@ -447,7 +442,7 @@ describe('observations: create', () => {
           buildings: ['OHS'],
           cycleStatus: 'developing',
         });
-        const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+        const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
         await assertSucceeds(
           setDoc(doc(db, 'observations/pe-far'), {
             ...newObs(PE_EMAIL, 'Standard'),
@@ -458,7 +453,7 @@ describe('observations: create', () => {
     });
 
     it('PE can still create Work Product and Instructional Round', async () => {
-      const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+      const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
       await assertSucceeds(setDoc(doc(db, 'observations/pe-wp'), newObs(PE_EMAIL, 'Work Product')));
       await assertSucceeds(
         setDoc(doc(db, 'observations/pe-ir'), newObs(PE_EMAIL, 'Instructional Round')),
@@ -499,7 +494,7 @@ describe('observations: create', () => {
         ...overrides,
       };
     }
-    const peDb = () => testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const peDb = () => dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
 
     it('PE can create with the exact newDraftObservationDoc key set', async () => {
       await assertSucceeds(setDoc(doc(peDb(), 'observations/full'), draftDoc(PE_EMAIL)));
@@ -548,7 +543,7 @@ describe('observations: create', () => {
     it('building Administrator CANNOT create with an injected driveFolderId', async () => {
       const ADMIN_EMAIL = 'admin@orono.k12.mn.us';
       await testEnv.withSecurityRulesDisabled(async (ctx) => {
-        const fs = ctx.firestore();
+        const fs = dbOf(ctx);
         await setDoc(doc(fs, 'staff', ADMIN_EMAIL), {
           email: ADMIN_EMAIL,
           role: 'administrator',
@@ -563,7 +558,7 @@ describe('observations: create', () => {
           isActive: true,
         });
       });
-      const db = testEnv.authenticatedContext('adm', claims.admin(ADMIN_EMAIL)).firestore();
+      const db = dbOf(testEnv.authenticatedContext('adm', claims.admin(ADMIN_EMAIL)));
       // Control: the same payload without the folder is allowed.
       await assertSucceeds(setDoc(doc(db, 'observations/adm-ok'), draftDoc(ADMIN_EMAIL)));
       await assertFails(
@@ -576,7 +571,7 @@ describe('observations: create', () => {
   });
 
   it('teacher cannot create observations', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher()));
     await assertFails(
       setDoc(doc(db, 'observations/new4'), {
         observerEmail: 'a@orono.k12.mn.us',
@@ -600,7 +595,7 @@ describe('observations: update', () => {
   });
 
   it('observer can update fields on their own Draft', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertSucceeds(
       updateDoc(doc(db, 'observations/obs1'), {
         observationName: 'Updated',
@@ -610,7 +605,7 @@ describe('observations: update', () => {
   });
 
   it('observer CANNOT change status from the client (must go through finalize Function)', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(
       updateDoc(doc(db, 'observations/obs1'), {
         status: 'Finalized',
@@ -620,7 +615,7 @@ describe('observations: update', () => {
   });
 
   it('observer cannot change observerEmail or observedEmail', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(
       updateDoc(doc(db, 'observations/obs1'), { observerEmail: 'someone@orono.k12.mn.us' }),
     );
@@ -631,13 +626,13 @@ describe('observations: update', () => {
 
   it('observer cannot edit a Finalized observation', async () => {
     await seedDraftObs('finalObs', { status: 'Finalized', finalizedAt: new Date() });
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(updateDoc(doc(db, 'observations/finalObs'), { observationName: 'Re-edit' }));
   });
 
   it('Full Access (oversight) can update any observation, including finalized', async () => {
     await seedDraftObs('finalObs', { status: 'Finalized', finalizedAt: new Date() });
-    const db = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertSucceeds(
       updateDoc(doc(db, 'observations/finalObs'), { observationName: 'Admin override' }),
     );
@@ -659,13 +654,13 @@ describe('observations: update', () => {
       driveFolderId: 'obs-folder',
       pdfDriveFileId: 'obs-pdf',
     });
-    const db = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertFails(updateDoc(doc(db, 'observations/obs1'), { [field]: value }));
     await assertFails(updateDoc(doc(db, 'observations/finalObs'), { [field]: value }));
   });
 
   it('Full Access (oversight) can still autosave content and set Draft sharing', async () => {
-    const db = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertSucceeds(
       updateDoc(doc(db, 'observations/obs1'), {
         observationData: {},
@@ -691,7 +686,7 @@ describe('observations: update', () => {
 
   it('Full Access CANNOT read their own Draft directly (Draft privacy)', async () => {
     await seedDraftObs('selfObs', { observedEmail: 'fullaccess@orono.k12.mn.us' });
-    const db = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertFails(getDoc(doc(db, 'observations/selfObs')));
     // Finalized, it's theirs to read like any observed teacher's.
     await seedDraftObs('selfFin', {
@@ -707,7 +702,7 @@ describe('observations: update', () => {
   it('a View As grant CANNOT read their own Draft directly', async () => {
     const email = 'viewer@orono.k12.mn.us';
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), 'staff', email), {
+      await setDoc(doc(dbOf(ctx), 'staff', email), {
         email,
         role: 'teacher',
         isActive: true,
@@ -715,14 +710,14 @@ describe('observations: update', () => {
       });
     });
     await seedDraftObs('viewerSelf', { observedEmail: email });
-    const db = testEnv.authenticatedContext('v', claims.teacher(email)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('v', claims.teacher(email)));
     await assertFails(getDoc(doc(db, 'observations/viewerSelf')));
     await assertSucceeds(getDoc(doc(db, 'observations/obs1')));
   });
 
   it('Full Access CANNOT edit or delete an observation of themselves', async () => {
     await seedDraftObs('selfObs', { observedEmail: 'fullaccess@orono.k12.mn.us' });
-    const db = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertFails(
       updateDoc(doc(db, 'observations/selfObs'), { observationDate: '2026-10-02' }),
     );
@@ -730,18 +725,18 @@ describe('observations: update', () => {
   });
 
   it("building Administrator CANNOT update another observer's observation", async () => {
-    const db = testEnv.authenticatedContext('admin', claims.admin()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('admin', claims.admin()));
     await assertFails(updateDoc(doc(db, 'observations/obs1'), { observationName: 'Nope' }));
   });
 
   it('teacher cannot update an observation about them', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(updateDoc(doc(db, 'observations/obs1'), { observationName: 'Hax' }));
   });
 
   it('observer CAN save a realistic autosave payload on their Draft', async () => {
     // Mirror the exact fields ObservationEditorPage's flush() writes.
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertSucceeds(
       updateDoc(doc(db, 'observations/obs1'), {
         observationData: {
@@ -762,24 +757,24 @@ describe('observations: update', () => {
   });
 
   it('observer CANNOT change the observation type on a Draft', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(updateDoc(doc(db, 'observations/obs1'), { type: 'Work Product' }));
   });
 
   it('observer CANNOT change injected participant fields on a Draft', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(updateDoc(doc(db, 'observations/obs1'), { observedName: 'Someone Else' }));
     await assertFails(updateDoc(doc(db, 'observations/obs1'), { observedRole: 'Principal' }));
     await assertFails(updateDoc(doc(db, 'observations/obs1'), { observedYear: 4 }));
   });
 
   it('observer CANNOT inject an arbitrary field on a Draft', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(updateDoc(doc(db, 'observations/obs1'), { evilField: 'nope' }));
   });
 
   it('observer CANNOT write recording metadata or ids directly (server-only)', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(
       updateDoc(doc(db, 'observations/obs1'), {
         'audioRecordings.f1': { recordedAt: new Date(), durationSec: 5, label: 'x' },
@@ -789,7 +784,7 @@ describe('observations: update', () => {
   });
 
   it('observer CANNOT rebind scheduling linkage on a Draft', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(updateDoc(doc(db, 'observations/obs1'), { windowId: 'w-hijack' }));
     await assertFails(updateDoc(doc(db, 'observations/obs1'), { slotId: 's-hijack' }));
   });
@@ -801,46 +796,46 @@ describe('observations: delete', () => {
   });
 
   it('observer (PE) can delete their own Draft', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertSucceeds(deleteDoc(doc(db, 'observations/obs1')));
   });
 
   it("different PE cannot delete another observer's Draft", async () => {
-    const db = testEnv.authenticatedContext('pe2', claims.peerEval(OTHER_PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe2', claims.peerEval(OTHER_PE_EMAIL)));
     await assertFails(deleteDoc(doc(db, 'observations/obs1')));
   });
 
   it("building Administrator CANNOT delete another observer's Draft", async () => {
-    const db = testEnv.authenticatedContext('admin', claims.admin()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('admin', claims.admin()));
     await assertFails(deleteDoc(doc(db, 'observations/obs1')));
   });
 
   it('Full Access (oversight) can delete', async () => {
-    const db = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertSucceeds(deleteDoc(doc(db, 'observations/obs1')));
   });
 
   it('observer CANNOT delete a Finalized observation', async () => {
     await seedDraftObs('finalObs', { status: 'Finalized', finalizedAt: new Date() });
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(deleteDoc(doc(db, 'observations/finalObs')));
   });
 
   it('observer can delete a Draft with an explicitly null pdfDriveFileId', async () => {
     await seedDraftObs('newDraft', { pdfDriveFileId: null });
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertSucceeds(deleteDoc(doc(db, 'observations/newDraft')));
   });
 
   it('observer CANNOT delete a reopened observation (a Draft that has a PDF)', async () => {
     await seedDraftObs('reopened', { pdfDriveFileId: 'pdf1', driveFolderId: 'folder1' });
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(deleteDoc(doc(db, 'observations/reopened')));
   });
 
   it('Full Access (oversight) can still delete a reopened observation', async () => {
     await seedDraftObs('reopened', { pdfDriveFileId: 'pdf1', driveFolderId: 'folder1' });
-    const db = testEnv.authenticatedContext('fa', claims.fullAccess()).firestore();
+    const db = dbOf(testEnv.authenticatedContext('fa', claims.fullAccess()));
     await assertSucceeds(deleteDoc(doc(db, 'observations/reopened')));
   });
 });
@@ -851,7 +846,7 @@ describe('observations: acknowledge (observed staff)', () => {
   });
 
   it('observed staff CAN acknowledge with their own email', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertSucceeds(
       updateDoc(doc(db, 'observations/finalObs'), {
         acknowledgedAt: new Date(),
@@ -862,7 +857,7 @@ describe('observations: acknowledge (observed staff)', () => {
   });
 
   it('observed staff CANNOT acknowledge attributing it to someone else', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(
       updateDoc(doc(db, 'observations/finalObs'), {
         acknowledgedAt: new Date(),
@@ -873,7 +868,7 @@ describe('observations: acknowledge (observed staff)', () => {
   });
 
   it('observed staff CANNOT touch other fields while acknowledging', async () => {
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(
       updateDoc(doc(db, 'observations/finalObs'), {
         acknowledgedAt: new Date(),
@@ -892,20 +887,20 @@ describe('observations: observed staff draft access and answers', () => {
     'observed teacher CANNOT read a %s Draft',
     async (type) => {
       await seedDraftObs('draft', { type, transcripts: { a1: 'classroom audio' } });
-      const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+      const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
       await assertFails(getDoc(doc(db, 'observations/draft')));
     },
   );
 
   it('observed teacher CANNOT read a reopened observation (a Draft again)', async () => {
     await seedDraftObs('reopened', { pdfDriveFileId: 'pdf1', finalizedAt: null });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(getDoc(doc(db, 'observations/reopened')));
   });
 
   it("observed teacher's list query succeeds only when filtered to Finalized", async () => {
     await seedDraftObs('fin', { status: 'Finalized', finalizedAt: new Date() });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     const mine = where('observedEmail', '==', OBSERVED_EMAIL);
     await assertSucceeds(
       getDocs(query(collection(db, 'observations'), mine, where('status', '==', 'Finalized'))),
@@ -919,7 +914,7 @@ describe('observations: observed staff draft access and answers', () => {
   it('observed teacher CANNOT write answers or goals to a Draft they cannot read', async () => {
     // The app saves these through the saveTeacherResponse callable instead.
     await seedDraftObs('blind', { type: 'Standard', workProductAnswers: [] });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(getDoc(doc(db, 'observations/blind')));
     await assertFails(
       setDoc(
@@ -953,7 +948,7 @@ describe('observations: observed staff draft access and answers', () => {
       transcripts: {},
       audioDriveFileIds: [],
     });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     const ref = doc(db, 'observations/oracle');
     await assertFails(updateDoc(ref, { 'observationData.1a.proficiency': 'proficient' }));
     await assertFails(updateDoc(ref, { 'observationData.1a.proficiency': 'distinguished' }));
@@ -967,9 +962,9 @@ describe('observations: observed staff draft access and answers', () => {
   it('observer, co-observer and Full Access still read the Draft', async () => {
     await seedDraftObs('shared', { coObserverEmails: [OTHER_PE_EMAIL] });
     for (const db of [
-      testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore(),
-      testEnv.authenticatedContext('pe2', claims.peerEval(OTHER_PE_EMAIL)).firestore(),
-      testEnv.authenticatedContext('fa', claims.fullAccess()).firestore(),
+      dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL))),
+      dbOf(testEnv.authenticatedContext('pe2', claims.peerEval(OTHER_PE_EMAIL))),
+      dbOf(testEnv.authenticatedContext('fa', claims.fullAccess())),
     ]) {
       await assertSucceeds(getDoc(doc(db, 'observations/shared')));
     }
@@ -977,7 +972,7 @@ describe('observations: observed staff draft access and answers', () => {
 
   it('observed teacher CANNOT save workProductAnswers directly on a WP Draft', async () => {
     await seedDraftObs('wpObs2', { type: 'Work Product', workProductAnswers: [] });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(
       updateDoc(doc(db, 'observations/wpObs2'), {
         workProductAnswers: [{ questionId: 'q1', answer: 'My answer', updatedAt: new Date() }],
@@ -988,7 +983,7 @@ describe('observations: observed staff draft access and answers', () => {
 
   it('observed teacher CANNOT save workProductAnswers directly on an IR Draft', async () => {
     await seedDraftObs('irObs2', { type: 'Instructional Round', workProductAnswers: [] });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(
       updateDoc(doc(db, 'observations/irObs2'), {
         workProductAnswers: [{ questionId: 'q1', answer: 'My answer', updatedAt: new Date() }],
@@ -1000,7 +995,7 @@ describe('observations: observed staff draft access and answers', () => {
   it('observed teacher CANNOT save workProductAnswers directly on a Standard Draft', async () => {
     // Standard observations carry Planning / Reflection questions too.
     await seedDraftObs('stdObs2', { type: 'Standard', workProductAnswers: [] });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(
       updateDoc(doc(db, 'observations/stdObs2'), {
         workProductAnswers: [{ questionId: 'q1', answer: 'My answer', updatedAt: new Date() }],
@@ -1017,7 +1012,7 @@ describe('observations: observed staff draft access and answers', () => {
       finalizedAt: new Date(),
       workProductAnswers: [],
     });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertSucceeds(
       updateDoc(doc(db, 'observations/finalStd'), {
         workProductAnswers: [
@@ -1034,7 +1029,7 @@ describe('observations: observed staff draft access and answers', () => {
       status: 'Finalized',
       finalizedAt: new Date(),
     });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertSucceeds(
       updateDoc(doc(db, 'observations/finalGoals'), {
         goalsResponse: { type: 'doc', content: [{ type: 'paragraph' }] },
@@ -1050,7 +1045,7 @@ describe('observations: observed staff draft access and answers', () => {
       finalizedAt: new Date(),
       workProductAnswers: [],
     });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(
       updateDoc(doc(db, 'observations/stdObs3'), {
         workProductAnswers: [{ questionId: 'q1', answer: 'x', updatedAt: new Date() }],
@@ -1062,7 +1057,7 @@ describe('observations: observed staff draft access and answers', () => {
 
   it('observed teacher CANNOT save their Goals & Next Steps response directly on a WP Draft', async () => {
     await seedDraftObs('wpGoals', { type: 'Work Product' });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(
       updateDoc(doc(db, 'observations/wpGoals'), {
         goalsResponse: { type: 'doc', content: [{ type: 'paragraph' }] },
@@ -1073,7 +1068,7 @@ describe('observations: observed staff draft access and answers', () => {
 
   it('observed teacher CANNOT write the evaluator Goals & Next Steps notes', async () => {
     await seedDraftObs('wpGoals2', { type: 'Work Product' });
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(
       updateDoc(doc(db, 'observations/wpGoals2'), {
         goalsNextSteps: { type: 'doc', content: [{ type: 'paragraph' }] },
@@ -1084,9 +1079,7 @@ describe('observations: observed staff draft access and answers', () => {
 
   it('a different teacher CANNOT save workProductAnswers', async () => {
     await seedDraftObs('stdObs4', { type: 'Standard', workProductAnswers: [] });
-    const db = testEnv
-      .authenticatedContext('o', claims.teacher('other@orono.k12.mn.us'))
-      .firestore();
+    const db = dbOf(testEnv.authenticatedContext('o', claims.teacher('other@orono.k12.mn.us')));
     await assertFails(
       updateDoc(doc(db, 'observations/stdObs4'), {
         workProductAnswers: [{ questionId: 'q1', answer: 'x', updatedAt: new Date() }],
@@ -1107,7 +1100,7 @@ describe('observations: draftVisibility switchboard', () => {
 
   it('observer CAN toggle draftVisibility on their Draft', async () => {
     await seedDraftObs('visObs');
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertSucceeds(
       updateDoc(doc(db, 'observations/visObs'), {
         draftVisibility: visible,
@@ -1118,7 +1111,7 @@ describe('observations: draftVisibility switchboard', () => {
 
   it('observed teacher CANNOT change draftVisibility', async () => {
     await seedDraftObs('visObs2');
-    const db = testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('t', claims.teacher(OBSERVED_EMAIL)));
     await assertFails(
       updateDoc(doc(db, 'observations/visObs2'), {
         draftVisibility: visible,
@@ -1137,26 +1130,26 @@ describe('observations: co-observers', () => {
   // Co-observers are set through the setCoObservers callable (Admin SDK),
   // which checks each added person's role; the client can't write the list.
   it('owner cannot set coObserverEmails directly', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(updateDoc(doc(db, 'observations/obs1'), { coObserverEmails: [AP_EMAIL] }));
   });
 
   it('owner cannot remove co-observers directly either', async () => {
     await seedDraftObs('shared', { coObserverEmails: [AP_EMAIL] });
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(updateDoc(doc(db, 'observations/shared'), { coObserverEmails: [] }));
   });
 
   it('owner can still edit content and visibility on a shared Draft', async () => {
     await seedDraftObs('shared', { coObserverEmails: [AP_EMAIL] });
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     const ref = doc(db, 'observations/shared');
     await assertSucceeds(updateDoc(ref, { observationName: 'Renamed' }));
     await assertSucceeds(updateDoc(ref, { draftVisibility: { ratings: true } }));
   });
 
   it('owner cannot add themselves or the observed teacher', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(updateDoc(doc(db, 'observations/obs1'), { coObserverEmails: [PE_EMAIL] }));
     await assertFails(
       updateDoc(doc(db, 'observations/obs1'), { coObserverEmails: [OBSERVED_EMAIL] }),
@@ -1164,7 +1157,7 @@ describe('observations: co-observers', () => {
   });
 
   it('cannot be created already shared', async () => {
-    const db = testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('pe', claims.peerEval(PE_EMAIL)));
     await assertFails(
       setDoc(doc(db, 'observations/new1'), {
         observerEmail: PE_EMAIL,
@@ -1178,7 +1171,7 @@ describe('observations: co-observers', () => {
 
   it('a co-observer can edit Draft content but not sharing, visibility or status', async () => {
     await seedDraftObs('shared', { coObserverEmails: [AP_EMAIL] });
-    const db = testEnv.authenticatedContext('ap', claims.admin(AP_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('ap', claims.admin(AP_EMAIL)));
     const ref = doc(db, 'observations/shared');
     await assertSucceeds(updateDoc(ref, { observationName: 'Joint notes' }));
     await assertFails(updateDoc(ref, { coObserverEmails: [AP_EMAIL, OTHER_PE_EMAIL] }));
@@ -1193,7 +1186,7 @@ describe('observations: co-observers', () => {
       finalizedAt: new Date(),
     });
     await seedDraftObs('sharedDraft', { coObserverEmails: [AP_EMAIL] });
-    const db = testEnv.authenticatedContext('ap', claims.admin(AP_EMAIL)).firestore();
+    const db = dbOf(testEnv.authenticatedContext('ap', claims.admin(AP_EMAIL)));
     await assertSucceeds(getDoc(doc(db, 'observations/sharedFinal')));
     await assertFails(updateDoc(doc(db, 'observations/sharedFinal'), { observationName: 'x' }));
     await assertFails(deleteDoc(doc(db, 'observations/sharedDraft')));
