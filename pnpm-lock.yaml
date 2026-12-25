@@ -44,7 +44,7 @@ overrides:
   morgan: ^1.12.0
   csv-parse: ^7.0.2
   ts-deepmerge: ^8.0.0
-  '@hono/node-server': ^2.1.13
+  '@hono/node-server': ^2.2.0
   '@grpc/grpc-js@<1.14.4': ^1.14.4
   nanoid@<3.3.18: ^3.3.18
   stream-json: ^3.5.0
@@ -189,8 +189,8 @@ importers:
   apps/pdf-renderer:
     dependencies:
       '@hono/node-server':
-        specifier: ^2.1.13
-        version: 2.1.13(hono@4.13.28)
+        specifier: ^2.2.0
+        version: 2.2.0(hono@4.13.28)
       '@ops/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -1308,9 +1308,9 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
-  '@hono/node-server@2.1.13':
-    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
-    engines: {node: '>=20'}
+  '@hono/node-server@2.2.0':
+    resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
+    engines: {node: '>=22.12.0'}
     peerDependencies:
       hono: ^4.13.26
 
@@ -8322,7 +8322,7 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.3
 
-  '@hono/node-server@2.1.13(hono@4.13.28)':
+  '@hono/node-server@2.2.0(hono@4.13.28)':
     dependencies:
       hono: 4.13.28
 
@@ -8692,7 +8692,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.2(zod@4.6.7)':
     dependencies:
-      '@hono/node-server': 2.1.13(hono@4.13.28)
+      '@hono/node-server': 2.2.0(hono@4.13.28)
       ajv: 8.20.0
       ajv-formats: 3.0.1(ajv@8.20.0)
       content-type: 1.0.5
