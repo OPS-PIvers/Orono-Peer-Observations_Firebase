@@ -19,7 +19,7 @@
     "docker:run": "docker run --rm -p 8080:8080 pdf-renderer:dev"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.13",
+    "@hono/node-server": "^2.2.0",
     "@ops/shared": "workspace:*",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-link": "^3.35.3",
