@@ -30,6 +30,19 @@ export const slugId = z
 export const tiptapDoc = z.object({ type: z.literal('doc'), content: z.array(z.unknown()) });
 export type TiptapDoc = z.infer<typeof tiptapDoc>;
 
+/**
+ * A Tiptap node read from stored JSON without validation. Every field is
+ * optional because walkers must tolerate whatever an older editor or a bad
+ * write left behind; check before trusting one.
+ */
+export interface LooseTiptapNode {
+  type?: string;
+  text?: string;
+  attrs?: Record<string, unknown>;
+  marks?: { type?: string; attrs?: Record<string, unknown> }[];
+  content?: unknown[];
+}
+
 /** Drive file reference — used for evidence, audio, and finalized PDFs. */
 export const driveFileRef = z.object({
   driveFileId: z.string().min(1),

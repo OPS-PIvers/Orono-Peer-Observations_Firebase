@@ -23,3 +23,6 @@ export * from './url.js';
 export * from './scriptAutoTagOptions.js';
 export * from './transcriptSummary.js';
 export * from './callableResults.js';
+export * from './pdfRender.js';
+export * from './componentColors.js';
+export * from './scriptTags.js';

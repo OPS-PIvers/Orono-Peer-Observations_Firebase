@@ -9,6 +9,8 @@ import {
   type RubricComponent,
   type RubricDomain,
   type TiptapDoc,
+  buildScriptNotesDoc,
+  extractTaggedSpansForComponent,
 } from '@ops/shared';
 import { functions } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
@@ -23,10 +25,6 @@ import {
 import { TiptapEditor } from '@/components/ui/tiptap-editor';
 import { cn } from '@/lib/utils';
 import { hasTiptapContent } from '@/utils/tiptapContent';
-import {
-  buildScriptNotesDoc,
-  extractTaggedSpansForComponent,
-} from '@/observations/extract-script-tags';
 import { PROFICIENCY_LABELS, RUBRIC_GRID_COLS, type RubricGridMode } from './RubricGrid';
 import { assertWritable } from '@/dev/viewAsGuard';
 

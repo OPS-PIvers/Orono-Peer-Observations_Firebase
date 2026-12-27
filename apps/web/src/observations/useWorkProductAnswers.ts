@@ -4,7 +4,7 @@ import {
   type Observation,
   type TiptapDoc,
   type WorkProductAnswer,
-  type WorkProductQuestion,
+  type QuestionText,
 } from '@ops/shared';
 import { useHydratedDraft } from '@/hooks/useHydratedDraft';
 import { registerForcedSignOutFlush } from '@/auth/forcedSignOutFlush';
@@ -48,7 +48,7 @@ export interface WorkProductAnswersState {
  * The write replaces the whole array (rules cannot diff array entries), so
  * this must be the only live surface editing a given observation's answers.
  */
-const NO_QUESTIONS: readonly Pick<WorkProductQuestion, 'questionId' | 'text' | 'phase'>[] = [];
+const NO_QUESTIONS: readonly QuestionText[] = [];
 
 export function useWorkProductAnswers(
   observation: (Observation & { id: string }) | null | undefined,
@@ -56,7 +56,7 @@ export function useWorkProductAnswers(
   /** The observation's live questions: each saved answer keeps its
    *  question's text and phase, so later question edits never change or
    *  orphan it. */
-  questions: readonly Pick<WorkProductQuestion, 'questionId' | 'text' | 'phase'>[] = NO_QUESTIONS,
+  questions: readonly QuestionText[] = NO_QUESTIONS,
 ): WorkProductAnswersState {
   const questionsRef = useRef(questions);
   useEffect(() => {

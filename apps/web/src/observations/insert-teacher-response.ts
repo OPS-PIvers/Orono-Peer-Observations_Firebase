@@ -1,4 +1,4 @@
-import type { TagSource } from './extract-script-tags';
+import { type TagSource } from '@ops/shared';
 
 /** Human label for where a tagged span came from, keyed by `TagSource`. */
 export const TAG_SOURCE_LABEL: Record<TagSource, string> = {

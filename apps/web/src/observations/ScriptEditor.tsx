@@ -31,6 +31,7 @@ import type {
   ApplyScriptTagsResult,
   ScriptTagSuggestion,
 } from '@ops/shared';
+import { componentColorFor, type TagSource } from '@ops/shared';
 import { cn } from '@/lib/utils';
 import { functions } from '@/lib/firebase';
 import { useGeminiAccess } from '@/hooks/useGeminiAccess';
@@ -38,9 +39,7 @@ import type { AssignmentMode } from '@/components/rubric';
 import { Divider, ToolbarButton, useLinkDialog } from '@/components/ui/tiptap-toolbar';
 import { ComponentTagMark } from './component-tag-mark';
 import { clearComponentTag } from './clear-component-tag';
-import type { TagSource } from './extract-script-tags';
 import { buildTeacherResponseNodes } from './insert-teacher-response';
-import { colorFor } from './component-colors';
 import {
   AutoTagReviewDialog,
   type AutoTagColor,
@@ -256,7 +255,7 @@ export function ScriptEditor({
   }
 
   function applyTag(component: RubricComponent) {
-    const { bg, fg } = colorFor(component);
+    const { bg, fg } = componentColorFor(component);
     const attrs = {
       componentId: component.id,
       bg,
@@ -700,7 +699,7 @@ function ComponentSidePanel({
               </p>
               <ul className="space-y-1">
                 {comps.map((c) => {
-                  const { bg, fg } = colorFor(c);
+                  const { bg, fg } = componentColorFor(c);
                   const isActive = activeTagId === c.id;
                   return (
                     <li key={c.id}>

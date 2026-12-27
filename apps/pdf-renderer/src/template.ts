@@ -8,16 +8,19 @@ import {
   workProductAnswerHasText,
   type Observation,
   type ProficiencyLevel,
-  type Rubric,
   type TiptapDoc,
   type WorkProductAnswer,
-  type WorkProductQuestion,
   displayYear,
   isHexColor,
+  type PdfBranding,
+  type PdfRenderPayload,
+  type QuestionText,
+  type QuestionPhase,
+  componentColorFor,
+  extractTaggedSpansForComponent,
+  type TagSource,
 } from '@ops/shared';
 import { ComponentTagMark } from './component-tag-mark.js';
-import { colorFor } from './component-colors.js';
-import { extractTaggedSpansForComponent, type TagSource } from './extract-script-tags.js';
 
 /** Printed before a tagged span that was lifted from the teacher's own
  *  answer, so the archived record never presents their words as the
@@ -39,32 +42,13 @@ const PROFICIENCY_LABEL: Record<ProficiencyLevel, string> = {
   distinguished: 'Distinguished',
 };
 
-/** Branding bits threaded from appSettings.branding so the archived PDF
- *  matches the web app and email look. Any field omitted/null falls back to
- *  the packaged OPS default — the PDF always renders something sensible
+/** Branding as the renderer accepts it: any field omitted/null falls back
+ *  to the packaged OPS default, so the PDF always renders something sensible
  *  even if branding has never been configured. */
-export interface RenderBranding {
-  appName?: string | null;
-  logoUrl?: string | null;
-  primaryColor?: string | null;
-}
+export type RenderBranding = { [K in keyof PdfBranding]?: PdfBranding[K] | null };
 
-export interface RenderPayload {
-  observation: Observation;
-  rubric: Rubric;
-  /** Component IDs active for this observation's role/year combo. If empty,
-   *  every component in the rubric is included. */
-  activeComponentIds: string[];
-  /** The observation type's question bank, in display order. The
-   *  observation's `workProductAnswers` are matched to these by questionId
-   *  and printed under "Planning Responses" / "Reflection Responses" by
-   *  phase. Every observation type has questions, Standard included. */
-  workProductQuestions?: Pick<WorkProductQuestion, 'questionId' | 'text' | 'phase'>[];
-  /** appSettings.branding, forwarded verbatim by finalizeObservation. Omit
-   *  to get the built-in OPS look (used by any caller that hasn't been
-   *  updated, and by the small handful of Puppeteer smoke tests). */
-  branding?: RenderBranding;
-}
+/** What the renderer accepts: the functions' payload, with looser branding. */
+export type RenderPayload = Omit<PdfRenderPayload, 'branding'> & { branding?: RenderBranding };
 
 const DEFAULT_APP_NAME = 'Orono Peer Observations';
 const DEFAULT_PRIMARY_COLOR = '#2d3f89';
@@ -126,7 +110,7 @@ export function renderObservationHtml(payload: RenderPayload): string {
             entry?.selectedLookForIds.includes(lf.id),
           );
           const scriptSpans = extractTaggedSpansForComponent(observation.scriptDoc, component.id);
-          const fallbackColor = colorFor(component);
+          const fallbackColor = componentColorFor(component);
           return `
             <section class="component">
               <header class="component-header">
@@ -293,10 +277,7 @@ export function renderObservationHtml(payload: RenderPayload): string {
  * deleted question has no phase to file under, and the PDF is the permanent
  * record, so recorded answers must never be dropped silently.
  */
-function renderResponsesSection(
-  observation: Observation,
-  questions: Pick<WorkProductQuestion, 'questionId' | 'text' | 'phase'>[],
-): string {
+function renderResponsesSection(observation: Observation, questions: QuestionText[]): string {
   const answerMap = new Map<string, WorkProductAnswer['answer']>();
   for (const a of observation.workProductAnswers ?? []) {
     answerMap.set(a.questionId, a.answer);
@@ -306,7 +287,7 @@ function renderResponsesSection(
     (a) => !knownIds.has(a.questionId) && workProductAnswerHasText(a.answer),
   );
 
-  const byPhase = (phase: 'pre' | 'post') => questions.filter((q) => questionPhase(q) === phase);
+  const byPhase = (phase: QuestionPhase) => questions.filter((q) => questionPhase(q) === phase);
   const renderPhase = (heading: string, list: typeof questions): string => {
     if (list.length === 0) return '';
     const items = list

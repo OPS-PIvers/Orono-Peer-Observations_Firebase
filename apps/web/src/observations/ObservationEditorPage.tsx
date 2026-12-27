@@ -37,6 +37,7 @@ import {
   roleYearMappingDocId,
   displayYear,
   type ObservationPdfResult,
+  componentColorFor,
 } from '@ops/shared';
 import { useDevMode } from '@/dev/DevModeContext';
 import { assertWritable } from '@/dev/viewAsGuard';
@@ -93,7 +94,6 @@ import {
   appendTranscriptSummaryToScriptDoc,
   appendTranscriptToScriptDoc,
 } from './insert-transcript';
-import { colorFor } from './component-colors';
 import type { SendToScriptComponent } from './SendToScript';
 import { SaveStatusIndicator, StatusBadge } from './GlobalToolsBar';
 import { computeUnscoredComponents, type ActiveComponent } from './unscoredComponents';
@@ -897,7 +897,7 @@ export function ObservationEditorPage() {
       activeComponents.map(({ component }) => ({
         id: component.id,
         title: component.title,
-        ...colorFor(component),
+        ...componentColorFor(component),
       })),
     [activeComponents],
   );
