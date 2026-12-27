@@ -27,6 +27,9 @@ import type {
   ScriptAutoTagControls,
   ScriptAutoTagOptions,
   TiptapDoc,
+  SuggestScriptTagsResult,
+  ApplyScriptTagsResult,
+  ScriptTagSuggestion,
 } from '@ops/shared';
 import { cn } from '@/lib/utils';
 import { functions } from '@/lib/firebase';
@@ -66,12 +69,7 @@ const suggestScriptTagsFn = httpsCallable<
     options: ScriptAutoTagOptions;
     reason?: string;
   },
-  {
-    suggestions: AutoTagSuggestion[];
-    componentColors: { componentId: string; bg: string; fg: string }[];
-    skippedCount: number;
-    run: AutoTagRunInfo & { scope: AssignmentMode };
-  }
+  SuggestScriptTagsResult
 >(functions, 'suggestScriptTags', {
   // Server allows 120s for the AI run; the SDK default (70s) would report a
   // failure on a long script while the run finishes and is saved.
@@ -81,10 +79,10 @@ const suggestScriptTagsFn = httpsCallable<
 const applyScriptTagsFn = httpsCallable<
   {
     observationId: string;
-    suggestions: { paragraphIndex: number; text: string; componentId: string }[];
+    suggestions: ScriptTagSuggestion[];
     scope: AssignmentMode;
   },
-  { appliedCount: number; rejectedCount: number; scriptDoc: TiptapDoc }
+  ApplyScriptTagsResult
 >(functions, 'applyScriptTags');
 
 interface PendingReview {

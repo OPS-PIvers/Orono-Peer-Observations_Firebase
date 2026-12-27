@@ -27,6 +27,8 @@ import {
   type Rubric,
   type RubricComponent,
   type TiptapDoc,
+  type ScriptTagSuggestion,
+  type RubricScope,
 } from '@ops/shared';
 import { callerObservationAccess } from '../lib/observationAccess.js';
 
@@ -46,12 +48,7 @@ import { callerObservationAccess } from '../lib/observationAccess.js';
  * than being force-fit onto text they were never generated from.
  */
 
-/** The wire shape a suggestion travels in, both out of step 1 and into step 2. */
-export interface ScriptTagSuggestion {
-  paragraphIndex: number;
-  text: string;
-  componentId: string;
-}
+export type { ScriptTagSuggestion };
 
 export interface VerbatimFilterResult<T extends ScriptTagSuggestion = ScriptTagSuggestion> {
   /** Suggestions that still match the current script verbatim. */
@@ -191,12 +188,8 @@ export function assertObservationTaggable(
   }
 }
 
-/**
- * Which components auto-tag may use, mirroring the editor's Assigned / Full
- * Rubric toggle: just the role/year's assigned components, or every
- * component in the rubric.
- */
-export type TagScope = 'assigned' | 'full';
+/** Which components auto-tag may use; see RubricScope. */
+export type TagScope = RubricScope;
 
 /** Read a callable's `scope` field; anything other than `'full'` is `'assigned'`. */
 export function parseTagScope(raw: unknown): TagScope {
