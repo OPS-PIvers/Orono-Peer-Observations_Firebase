@@ -37,6 +37,7 @@ import {
   questionsForObservation,
   type Observation,
   type WorkProductQuestion,
+  type WithId,
 } from '@ops/shared';
 import { answerProgress, splitQuestionsByPhase } from '@/observations/questionAnswers';
 import { useReflectionUnlock } from '@/observations/useReflectionUnlock';
@@ -314,8 +315,8 @@ function InProgressSection({
   drafts,
   questionBank,
 }: {
-  drafts: (Observation & { id: string })[];
-  questionBank: (WorkProductQuestion & { id: string })[];
+  drafts: WithId<Observation>[];
+  questionBank: WithId<WorkProductQuestion>[];
 }) {
   const now = new Date();
   const reflectionUnlock = useReflectionUnlock();

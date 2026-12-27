@@ -4,8 +4,8 @@ import {
   staffCycleStatus,
   type DashboardQuickMaterial,
   type DashboardSectionsConfig,
-  type ModuleColor,
   type Staff,
+  type ModuleDoc,
 } from '@ops/shared';
 import { downloadTextFile } from '@/lib/download';
 import { buildIcsEvent, icsFileName } from '@/lib/ics';
@@ -28,11 +28,7 @@ const TYPE_ICON: Record<CheckpointWithStatus['type'], DashboardIconName> = {
   review: 'doc',
 };
 
-export interface ModuleChip {
-  moduleId: string;
-  displayName: string;
-  color: ModuleColor;
-}
+export type ModuleChip = Pick<ModuleDoc, 'moduleId' | 'displayName' | 'color'>;
 
 /**
  * Pure rendering of the staff dashboard chrome. No Firestore hooks; all

@@ -50,15 +50,10 @@ interface OverrideEntry {
   value: ScheduleDateOverride;
 }
 
-interface ScheduleForm {
-  timeZone: string;
-  dayTypes: ScheduleDayType[];
-  weeklyPattern: ScheduleWeeklyPattern;
-  overrides: OverrideEntry[];
-  effectiveFrom: string | null;
-  effectiveTo: string | null;
-  isActive: boolean;
-}
+type ScheduleForm = Pick<
+  BuildingSchedule,
+  'timeZone' | 'dayTypes' | 'weeklyPattern' | 'effectiveFrom' | 'effectiveTo' | 'isActive'
+> & { overrides: OverrideEntry[] };
 
 const EMPTY_FORM: ScheduleForm = {
   timeZone: 'America/Chicago',

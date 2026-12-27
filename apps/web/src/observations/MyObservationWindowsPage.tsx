@@ -8,6 +8,7 @@ import {
   type CancelObservationWindowInput,
   type ObservationWindow,
   type OkResult,
+  type WithId,
 } from '@ops/shared';
 import { useObservationOversight } from '@/auth/observationOversight';
 import { useGoBack } from '@/hooks/useGoBack';
@@ -78,9 +79,7 @@ export function MyObservationWindowsPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cancelTarget, setCancelTarget] = useState<(ObservationWindow & { id: string }) | null>(
-    null,
-  );
+  const [cancelTarget, setCancelTarget] = useState<WithId<ObservationWindow> | null>(null);
 
   // Admins see every window; everyone else sees only the windows they opened.
   const visible = useMemo(() => {
@@ -96,7 +95,7 @@ export function MyObservationWindowsPage() {
     [visible, editingId],
   );
 
-  async function copyLinks(w: ObservationWindow & { id: string }) {
+  async function copyLinks(w: WithId<ObservationWindow>) {
     const origin = window.location.origin;
     const lines = w.invitees.map(
       (inv) => `${inv.name} <${inv.email}>: ${origin}/book/${w.windowId}?token=${inv.inviteToken}`,
@@ -112,7 +111,7 @@ export function MyObservationWindowsPage() {
     }
   }
 
-  async function cancel(w: ObservationWindow & { id: string }, reason: string) {
+  async function cancel(w: WithId<ObservationWindow>, reason: string) {
     setError(null);
     setCancellingId(w.id);
     try {

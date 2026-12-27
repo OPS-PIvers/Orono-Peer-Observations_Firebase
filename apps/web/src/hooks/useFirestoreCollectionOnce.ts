@@ -7,12 +7,12 @@ import {
   getDocs,
   query,
 } from 'firebase/firestore';
-import { hydrateFirestoreDoc } from '@ops/shared';
+import { hydrateFirestoreDoc, type WithId } from '@ops/shared';
 import { db } from '@/lib/firebase';
 import { reportDocRepair } from '@/lib/firestoreDiagnostics';
 
 export interface UseFirestoreCollectionOnceResult<T> {
-  data: (T & { id: string })[] | null;
+  data: WithId<T>[] | null;
   loading: boolean;
   /** True while a fetch (initial or a manual refresh) is in flight. */
   fetching: boolean;
@@ -24,7 +24,7 @@ export interface UseFirestoreCollectionOnceResult<T> {
    * a patch that was just written so the UI reflects it immediately. No-op
    * until the initial fetch has populated the cache. Stable across renders.
    */
-  mutate: (updater: (rows: (T & { id: string })[]) => (T & { id: string })[]) => void;
+  mutate: (updater: (rows: WithId<T>[]) => WithId<T>[]) => void;
 }
 
 /**
@@ -62,8 +62,8 @@ export function useFirestoreCollectionOnce<T = DocumentData>(
   });
 
   const mutate = useCallback(
-    (updater: (rows: (T & { id: string })[]) => (T & { id: string })[]) => {
-      queryClient.setQueryData<(T & { id: string })[]>(
+    (updater: (rows: WithId<T>[]) => WithId<T>[]) => {
+      queryClient.setQueryData<WithId<T>[]>(
         ['firestore-collection-once', collectionPath, constraintsKey],
         // Returning undefined leaves the cache untouched (nothing fetched yet).
         (rows) => (rows === undefined ? undefined : updater(rows)),

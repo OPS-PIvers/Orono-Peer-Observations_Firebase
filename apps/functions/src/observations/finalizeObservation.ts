@@ -17,6 +17,7 @@ import {
   type Rubric,
   isObservationDocId,
   type ObservationPdfResult,
+  type WithId,
 } from '@ops/shared';
 import {
   DRIVE_SECRETS,
@@ -137,7 +138,7 @@ export const finalizeObservation = onCall(
     if (!obsSnap.exists) {
       throw new HttpsError('not-found', 'Observation not found');
     }
-    const obs = { id: obsSnap.id, ...obsSnap.data() } as unknown as Observation & { id: string };
+    const obs = { id: obsSnap.id, ...obsSnap.data() } as unknown as WithId<Observation>;
 
     const callerRole = request.auth.token['role'] as string | undefined;
     // Owner or oversight only: a co-observer edits the draft but the owner

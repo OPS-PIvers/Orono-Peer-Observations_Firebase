@@ -38,6 +38,8 @@ import {
   displayYear,
   type ObservationPdfResult,
   componentColorFor,
+  type WithId,
+  type QuestionPhase,
 } from '@ops/shared';
 import { useDevMode } from '@/dev/DevModeContext';
 import { assertWritable } from '@/dev/viewAsGuard';
@@ -96,11 +98,15 @@ import {
 } from './insert-transcript';
 import type { SendToScriptComponent } from './SendToScript';
 import { SaveStatusIndicator, StatusBadge } from './GlobalToolsBar';
-import { computeUnscoredComponents, type ActiveComponent } from './unscoredComponents';
+import {
+  computeUnscoredComponents,
+  type ActiveComponent,
+  type ComponentEntries,
+} from './unscoredComponents';
 import {
   createForcedSignOutFlushCallback,
   hasPendingEditorWork,
-  type EditorSavingState,
+  type SaveState,
   type PendingEditorWorkRefs,
 } from './pendingEditorWork';
 
@@ -138,8 +144,7 @@ const AUTOSAVE_RETRY_BASE_MS = 2000;
 const AUTOSAVE_RETRY_MAX_MS = 30000;
 const AUTOSAVE_MAX_AUTO_RETRIES = 5;
 
-type ComponentEntries = Record<string, ObservationComponentEntry>;
-type ComponentNotes = Record<string, TiptapDoc>;
+type ComponentNotes = Observation['componentNotes'];
 interface EditorDraft {
   observationData: ComponentEntries;
   componentNotes: ComponentNotes;
@@ -177,7 +182,7 @@ function draftFieldsForSave(
 }
 
 /** `#planning` / `#reflection` in the URL opens that panel on arrival. */
-function panelFromHash(hash: string): 'pre' | 'post' | null {
+function panelFromHash(hash: string): QuestionPhase | null {
   if (hash === '#planning') return 'pre';
   if (hash === '#reflection') return 'post';
   return null;
@@ -314,7 +319,7 @@ export function ObservationEditorPage() {
   // on debounce. Both fields share the same autosave cycle so we don't
   // have two timers racing against each other.
   const [draft, setDraft] = useState<EditorDraft>(emptyDraft);
-  const [savingState, setSavingState] = useState<EditorSavingState>('idle');
+  const [savingState, setSavingState] = useState<SaveState>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
   const draftRef = useRef<EditorDraft>(emptyDraft);
   // Draft fields edited since the last save started, and fields whose save
@@ -384,7 +389,7 @@ export function ObservationEditorPage() {
   // param, so a route change to a new observation can't briefly hydrate
   // with the previous observation's data while useFirestoreDoc is still
   // resubscribing. See issue #3.
-  const hydrateFrom = useCallback((src: Observation & { id: string }) => {
+  const hydrateFrom = useCallback((src: WithId<Observation>) => {
     const next: EditorDraft = {
       observationData: src.observationData,
       componentNotes: src.componentNotes,
@@ -639,7 +644,7 @@ export function ObservationEditorPage() {
   const [captureRequest, setCaptureRequest] = useState<EvidenceCaptureRequest | null>(null);
   const [drawerOpenSignal, setDrawerOpenSignal] = useState(0);
   const captureEvidence = useCallback(
-    (text: string, phase: 'pre' | 'post', questionText: string) => {
+    (text: string, phase: QuestionPhase, questionText: string) => {
       if (!canEdit) return;
       setCaptureRequest({
         id: Date.now(),
@@ -657,7 +662,7 @@ export function ObservationEditorPage() {
     const { pre, post } = splitQuestionsByPhase(setQuestions);
     const observationDate = toJsDate(observation.observationDate) ?? null;
     const now = new Date();
-    const editabilityFor = (phase: 'pre' | 'post') =>
+    const editabilityFor = (phase: QuestionPhase) =>
       answerEditability({
         phase,
         status: observation.status,
@@ -1503,7 +1508,7 @@ function sharedEntries(
 
 interface EditorToolbarProps {
   chromeRef: React.RefObject<HTMLDivElement | null>;
-  observation: Observation & { id: string };
+  observation: WithId<Observation>;
   canEdit: boolean;
   /** Owner or co-observer: may record and manage audio. */
   canEditAudio: boolean;

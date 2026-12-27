@@ -22,6 +22,7 @@ import {
   type BookObservationSlotResult,
   type RescheduleBookingResult,
   type OkResult,
+  type WithId,
 } from '@ops/shared';
 import { PageHeader } from '@/components/PageHeader';
 import { Skeleton } from '@/components/Skeleton';
@@ -76,7 +77,7 @@ const checkSlotConflictsFn = httpsCallable<CheckSlotConflictsInput, CheckSlotCon
 const CONFLICT_WARNING_TEXT =
   "Heads up: this time overlaps an event on your observer's Google Calendar. They may reach out to adjust.";
 
-type SlotDoc = ObservationSlot & { id: string };
+type SlotDoc = WithId<ObservationSlot>;
 
 const WEEKDAY_MS = 24 * 60 * 60 * 1000;
 

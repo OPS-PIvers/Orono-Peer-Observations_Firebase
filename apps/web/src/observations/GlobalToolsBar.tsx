@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { OBSERVATION_STATUS, type Observation } from '@ops/shared';
 import { cn } from '@/lib/utils';
+import type { SaveState } from './pendingEditorWork';
 
 // Defer rendering "Saving…" by this long. Fast writes (the common case on a
 // healthy connection) finish well before this and never flash the spinner —
@@ -15,7 +16,7 @@ export function SaveStatusIndicator({
   onRetry,
   isOnline = true,
 }: {
-  state: 'idle' | 'saving' | 'saved' | 'error';
+  state: SaveState;
   error: string | null;
   onRetry?: () => void;
   // Browser-reported connectivity (see useOnlineStatus). Defaults to `true`

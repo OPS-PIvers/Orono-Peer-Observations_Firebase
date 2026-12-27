@@ -13,6 +13,7 @@ import {
   type BackfillScriptTagColorsResult,
   componentColorFor,
   type LooseTiptapNode,
+  type WithId,
 } from '@ops/shared';
 import { callerMeetsAccessLevel } from '../lib/callerAccess.js';
 
@@ -49,12 +50,9 @@ export const backfillScriptTagColors = onCall(
       db.collection(COLLECTIONS.roles).get(),
       db.collection(COLLECTIONS.rubrics).get(),
     ]);
-    const roles = rolesSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Role & { id: string });
+    const roles = rolesSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as WithId<Role>);
     const rubricsById = new Map<string, Rubric>(
-      rubricsSnap.docs.map((d) => [
-        d.id,
-        { id: d.id, ...d.data() } as unknown as Rubric & { id: string },
-      ]),
+      rubricsSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() } as unknown as WithId<Rubric>]),
     );
 
     function lookupRubric(observedRole: string): Rubric | null {

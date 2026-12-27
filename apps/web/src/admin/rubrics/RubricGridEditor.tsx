@@ -26,7 +26,7 @@ const DOMAIN_ACCENTS: Record<string, string> = {
   '4': 'border-l-ops-red-light',
 };
 
-interface DraftRubric extends Rubric {
+export interface DraftRubric extends Rubric {
   domains: RubricDomain[];
 }
 

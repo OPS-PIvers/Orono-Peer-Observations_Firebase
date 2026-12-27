@@ -17,6 +17,7 @@ import {
   type RubricDomain,
   isObservationDocId,
   type ObservationPdfResult,
+  type WithId,
 } from '@ops/shared';
 import {
   DRIVE_SECRETS,
@@ -107,7 +108,7 @@ export const regenerateObservationPdf = onCall(
 
     const snap = await obsRef.get();
     if (!snap.exists) throw new HttpsError('not-found', 'Observation not found');
-    const obs = { id: snap.id, ...snap.data() } as unknown as Observation & { id: string };
+    const obs = { id: snap.id, ...snap.data() } as unknown as WithId<Observation>;
 
     const access = await callerObservationAccess(db, obs, {
       email: userEmail,
@@ -337,10 +338,7 @@ interface RenderInputs {
  * Resolve the rubric, role display name, and report domains the renderer
  * needs for this observation. Mirrors the lookups finalizeObservation performs.
  */
-async function loadRenderInputs(
-  db: Firestore,
-  obs: Observation & { id: string },
-): Promise<RenderInputs> {
+async function loadRenderInputs(db: Firestore, obs: WithId<Observation>): Promise<RenderInputs> {
   const role = await resolveRole(db, obs.observedRole);
   if (!role) {
     throw new HttpsError(

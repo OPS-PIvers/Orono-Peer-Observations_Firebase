@@ -13,6 +13,7 @@ import {
   type WorkProductQuestion,
   type PdfRenderPayload,
   type QuestionText,
+  type WithId,
 } from '@ops/shared';
 
 /**
@@ -42,7 +43,7 @@ export function toDate(value: unknown): Date | undefined {
  * Finalized), falling back to now only if it is somehow unset.
  */
 export function toRendererObservation(
-  obs: Observation & { id: string },
+  obs: WithId<Observation>,
   roleDisplayName: string,
   finalizedAt?: Date,
 ): Observation {

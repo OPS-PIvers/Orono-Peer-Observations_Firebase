@@ -14,6 +14,7 @@ import {
   type EmailPreferences,
   type EmailTemplate,
   type EmailTriggerType,
+  type WithId,
 } from '@ops/shared';
 import { isDemoStaff } from './callable.js';
 
@@ -91,7 +92,7 @@ export function substituteVariables(template: string, vars: TemplateVars): strin
 export async function loadActiveTemplate(
   db: Firestore,
   triggerType: EmailTriggerType,
-): Promise<(EmailTemplate & { id: string }) | null> {
+): Promise<WithId<EmailTemplate> | null> {
   const snap = await db
     .collection(COLLECTIONS.emailTemplates)
     .where('triggerType', '==', triggerType)

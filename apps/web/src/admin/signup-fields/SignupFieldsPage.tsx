@@ -17,6 +17,7 @@ import {
   type SignupField,
   type SignupFieldAppliesTo,
   type SignupFieldType,
+  type WithId,
 } from '@ops/shared';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { db } from '@/lib/firebase';
@@ -48,7 +49,7 @@ const APPLIES_LABELS: Record<SignupFieldAppliesTo, string> = {
   both: 'Both modes',
 };
 
-type FieldRow = SignupField & { id: string };
+type FieldRow = WithId<SignupField>;
 
 export function SignupFieldsPage() {
   const {

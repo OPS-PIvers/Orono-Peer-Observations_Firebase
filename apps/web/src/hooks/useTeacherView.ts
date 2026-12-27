@@ -1,4 +1,4 @@
-import { COLLECTIONS, OBSERVATION_STATUS, type Observation } from '@ops/shared';
+import { COLLECTIONS, OBSERVATION_STATUS, type Observation, type WithId } from '@ops/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { useDevMode } from '@/dev/DevModeContext';
 import { useFirestoreDoc } from './useFirestoreDoc';
@@ -64,7 +64,7 @@ function viewedOf<T extends Observation>(view: T): T {
 }
 
 export interface ViewerObservationResult {
-  data: (Observation & { id: string }) | null;
+  data: WithId<Observation> | null;
   loading: boolean;
   error: Error | null;
   /** Which document `data` came from; null until one has loaded. */

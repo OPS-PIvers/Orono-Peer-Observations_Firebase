@@ -1,8 +1,7 @@
-import type { ObservationComponentEntry, RubricComponent, RubricDomain } from '@ops/shared';
+import type { RubricComponent, RubricDomain, Observation } from '@ops/shared';
 
-/** Per-component draft state, keyed on componentId — mirrors
- *  EditorDraft['observationData'] in ObservationEditorPage.tsx. */
-export type ComponentEntries = Record<string, ObservationComponentEntry>;
+/** Per-component draft state, keyed on componentId. */
+export type ComponentEntries = Observation['observationData'];
 
 export interface ActiveComponent {
   domain: RubricDomain;

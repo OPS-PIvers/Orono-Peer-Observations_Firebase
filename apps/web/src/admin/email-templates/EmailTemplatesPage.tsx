@@ -23,6 +23,7 @@ import {
   type EmailTemplateHistoryEntry,
   type EmailTriggerType,
   type TemplateVariable,
+  type WithId,
 } from '@ops/shared';
 import { useBranding } from '@/hooks/useBranding';
 import { useAuth } from '@/auth/AuthProvider';
@@ -350,7 +351,7 @@ const sendManualEmailFn = httpsCallable<
 
 // ── Component ──────────────────────────────────────────────────────────────
 
-type TemplateDoc = EmailTemplate & { id: string };
+type TemplateDoc = WithId<EmailTemplate>;
 
 export function EmailTemplatesPage() {
   const { user } = useAuth();

@@ -2,13 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, ListChecks, MoreVertical, Plus, Power, PowerOff } from 'lucide-react';
 import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import {
-  COLLECTIONS,
-  MODULE_COLORS,
-  type AutoEnable,
-  type ModuleColor,
-  type ModuleDoc,
-} from '@ops/shared';
+import { COLLECTIONS, MODULE_COLORS, type ModuleDoc, type WithId } from '@ops/shared';
 import { CYCLE_STATUSES, cycleStatusLabel } from '@/admin/staff/staffCycle';
 import { useAuth } from '@/auth/AuthProvider';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
@@ -57,7 +51,7 @@ function slugify(s: string): string {
  *  the old name so existing importers keep working. */
 export const MODULE_COLOR_CLASSES = PILL_COLOR_CLASSES;
 
-type ModuleRow = ModuleDoc & { id: string };
+type ModuleRow = WithId<ModuleDoc>;
 
 export function ModulesPage() {
   const navigate = useNavigate();
@@ -298,17 +292,13 @@ interface ModuleDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: 'create' | 'edit';
-  existing: (ModuleDoc & { id: string }) | null;
+  existing: WithId<ModuleDoc> | null;
 }
 
-interface ModuleFormState {
-  displayName: string;
-  moduleId: string;
-  description: string;
-  color: ModuleColor;
-  isActive: boolean;
-  autoEnable: AutoEnable | null;
-}
+type ModuleFormState = Pick<
+  ModuleDoc,
+  'displayName' | 'moduleId' | 'description' | 'color' | 'isActive' | 'autoEnable'
+>;
 
 const emptyForm: ModuleFormState = {
   displayName: '',

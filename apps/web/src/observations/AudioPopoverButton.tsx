@@ -1,27 +1,26 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Mic } from 'lucide-react';
-import type { Observation, TranscriptSummary } from '@ops/shared';
+import type { Observation } from '@ops/shared';
 import { Button } from '@/components/ui/button';
-import { AudioRecorder, type Phase } from './AudioRecorder';
-import type { SendToScriptComponent } from './SendToScript';
+import { AudioRecorder, type AudioRecorderProps, type Phase } from './AudioRecorder';
 
-export interface AudioPopoverButtonProps {
-  observationId: string;
+/** Passed straight through to AudioRecorder; see its props for each. */
+type PassThroughProps = Pick<
+  AudioRecorderProps,
+  | 'observationId'
+  | 'observedName'
+  | 'onInsertTranscript'
+  | 'onInsertSummary'
+  | 'assignedComponents'
+  | 'onBusyChange'
+>;
+
+export interface AudioPopoverButtonProps extends PassThroughProps {
   audioFileIds: Observation['audioDriveFileIds'];
   transcripts: Observation['transcripts'];
   /** Per-recording metadata; absent on docs written before it existed. */
   recordings: Observation['audioRecordings'] | undefined;
-  observedName: string;
   readOnly: boolean;
-  /** Appends a completed transcript into the observation's script doc.
-   *  Omit to hide the per-recording "Insert into script" action. */
-  onInsertTranscript?: (audioFileId: string) => void;
-  /** Appends a condensed transcript; see AudioRecorder's `onInsertSummary`. */
-  onInsertSummary?: (audioFileId: string, summary: TranscriptSummary) => void;
-  /** Assigned components, shown on the "Send to script" evidence option. */
-  assignedComponents?: SendToScriptComponent[];
-  /** See AudioRecorder's `onBusyChange`. */
-  onBusyChange?: (busy: boolean) => void;
 }
 
 /**

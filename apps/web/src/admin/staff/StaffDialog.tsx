@@ -12,6 +12,7 @@ import {
   type Role,
   type Staff,
   type StaffYear,
+  type WithId,
 } from '@ops/shared';
 import { MODULE_COLOR_CLASSES } from '@/admin/modules/ModulesPage';
 import { PillChip } from '@/admin/_shared/PillEditor';
@@ -44,7 +45,7 @@ interface StaffDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: 'create' | 'edit';
-  existing: (Staff & { id: string }) | null;
+  existing: WithId<Staff> | null;
   /**
    * Set when a building Administrator opens the dialog from /my-staff:
    * their building names. Hides Module Access (incl. the Admin Console flag)
@@ -59,23 +60,23 @@ interface StaffDialogProps {
    * administrator's evaluation list). The first Save shows the warning and
    * the button becomes "Save anyway".
    */
-  confirmChange?: (next: Staff & { id: string }) => string | null;
+  confirmChange?: (next: WithId<Staff>) => string | null;
 }
 
-interface FormState {
-  email: string;
-  name: string;
-  role: string;
-  year: StaffYear;
-  buildings: string[];
-  modules: string[];
-  cycleStatus: CycleStatus;
-  isActive: boolean;
-  hasAdminAccess: boolean;
-  canViewAs: boolean;
-  canViewAsEdit: boolean;
-  isDemo: boolean;
-}
+type FormState = Pick<
+  Staff,
+  | 'email'
+  | 'name'
+  | 'role'
+  | 'year'
+  | 'buildings'
+  | 'modules'
+  | 'isActive'
+  | 'hasAdminAccess'
+  | 'canViewAs'
+  | 'canViewAsEdit'
+  | 'isDemo'
+> & { cycleStatus: CycleStatus };
 
 const empty: FormState = {
   email: '',

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { where } from 'firebase/firestore';
-import { COLLECTIONS, type TranscriptionJob } from '@ops/shared';
+import { COLLECTIONS, type TranscriptionJob, type WithId } from '@ops/shared';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { groupLatestJobsByAudioFileId } from './transcriptionJobGrouping';
 
@@ -15,7 +15,7 @@ import { groupLatestJobsByAudioFileId } from './transcriptionJobGrouping';
 export function useTranscriptionJobs(
   observationId: string,
   requestedBy: string | null,
-): { jobsByAudioFileId: Record<string, TranscriptionJob & { id: string }>; loading: boolean } {
+): { jobsByAudioFileId: Record<string, WithId<TranscriptionJob>>; loading: boolean } {
   const constraints = useMemo(
     () =>
       requestedBy

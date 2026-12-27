@@ -6,6 +6,7 @@ import {
   type EmailTemplate,
   type Staff,
   type SendBulkManualEmailResult,
+  type WithId,
 } from '@ops/shared';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { functions } from '@/lib/firebase';
@@ -46,13 +47,13 @@ interface MessageGroupDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Currently-selected staff rows from the Staff page's bulk-select. */
-  selectedRows: (Staff & { id: string })[];
+  selectedRows: WithId<Staff>[];
   onSent: () => void;
 }
 
 type Step = 'compose' | 'confirm';
 
-type ManualTemplate = EmailTemplate & { id: string };
+type ManualTemplate = WithId<EmailTemplate>;
 
 /**
  * What the dialog is showing right now. Body and footer both render from this

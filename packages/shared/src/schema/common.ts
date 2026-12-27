@@ -30,6 +30,9 @@ export const slugId = z
 export const tiptapDoc = z.object({ type: z.literal('doc'), content: z.array(z.unknown()) });
 export type TiptapDoc = z.infer<typeof tiptapDoc>;
 
+/** A Firestore document's data with its document id attached. */
+export type WithId<T> = T & { id: string };
+
 /**
  * A Tiptap node read from stored JSON without validation. Every field is
  * optional because walkers must tolerate whatever an older editor or a bad
