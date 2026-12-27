@@ -17,6 +17,7 @@ import {
   type Role,
   type SignupField,
   type Staff,
+  type GcalSendUpdates,
 } from '@ops/shared';
 import { functions } from '@/lib/firebase';
 import { useEffectiveClaims } from '@/dev/DevModeContext';
@@ -144,7 +145,7 @@ export function CreateObservationWindowDialog({
   const [observationName, setObservationName] = useState('');
   const [eventTitle, setEventTitle] = useState('');
   const [eventDescription, setEventDescription] = useState('');
-  const [gcalSendUpdates, setGcalSendUpdates] = useState<'none' | 'all'>(settings.gcalSendUpdates);
+  const [gcalSendUpdates, setGcalSendUpdates] = useState<GcalSendUpdates>(settings.gcalSendUpdates);
 
   // --- Invitee picker state ------------------------------------------------
   const [filters, setFilters] = useState<StaffFilters>(EMPTY_FILTERS);
@@ -574,7 +575,7 @@ export function CreateObservationWindowDialog({
               <select
                 id="window-gcal"
                 value={gcalSendUpdates}
-                onChange={(e) => setGcalSendUpdates(e.target.value as 'none' | 'all')}
+                onChange={(e) => setGcalSendUpdates(e.target.value as GcalSendUpdates)}
                 className="border-input bg-background h-11 rounded-md border px-3 text-sm"
               >
                 <option value="none">Don&apos;t send native invites</option>
