@@ -11,6 +11,7 @@ import {
   questionPhase,
   questionsForObservation,
   workProductAnswerHasText,
+  type WithId,
 } from '@ops/shared';
 import { toJsDate } from '@/utils/staffFormatting';
 
@@ -22,14 +23,14 @@ import { toJsDate } from '@/utils/staffFormatting';
  */
 
 export interface PhaseQuestions {
-  pre: (WorkProductQuestion & { id: string })[];
-  post: (WorkProductQuestion & { id: string })[];
+  pre: WithId<WorkProductQuestion>[];
+  post: WithId<WorkProductQuestion>[];
 }
 
 /** Split a question bank into its Planning (`pre`) and Reflection (`post`) halves,
  *  preserving the caller's ordering within each. */
 export function splitQuestionsByPhase(
-  questions: readonly (WorkProductQuestion & { id: string })[] | null | undefined,
+  questions: readonly WithId<WorkProductQuestion>[] | null | undefined,
 ): PhaseQuestions {
   const out: PhaseQuestions = { pre: [], post: [] };
   for (const q of questions ?? []) {
@@ -38,7 +39,7 @@ export function splitQuestionsByPhase(
   return out;
 }
 
-type QuestionRow = WorkProductQuestion & { id: string };
+type QuestionRow = WithId<WorkProductQuestion>;
 
 /**
  * The observation's questions (its set, see questionsForObservation), plus

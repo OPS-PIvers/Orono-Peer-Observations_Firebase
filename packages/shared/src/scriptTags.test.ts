@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TiptapDoc } from '@ops/shared';
-import {
-  buildScriptNotesDoc,
-  extractTaggedSpansForComponent,
-  tagSourceOf,
-} from './extract-script-tags';
+import type { TiptapDoc } from './schema/common.js';
+import { buildScriptNotesDoc, extractTaggedSpansForComponent, tagSourceOf } from './scriptTags.js';
 
 function tagged(text: string, attrs: Record<string, unknown>) {
   return { type: 'text', text, marks: [{ type: 'componentTag', attrs }] };

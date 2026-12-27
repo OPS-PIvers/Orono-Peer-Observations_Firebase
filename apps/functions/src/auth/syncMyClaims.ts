@@ -4,7 +4,7 @@ import { logger } from 'firebase-functions';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import { ALLOWED_EMAIL_DOMAIN, AUDIT_ACTIONS, COLLECTIONS } from '@ops/shared';
+import { ALLOWED_EMAIL_DOMAIN, AUDIT_ACTIONS, COLLECTIONS, type StaffClaims } from '@ops/shared';
 import { isTrustedAuthUser, setClaimsFromLiveStaff } from './liveStaffClaims.js';
 
 if (getApps().length === 0) initializeApp();
@@ -80,7 +80,7 @@ export const syncMyClaims = onCall(
     region: 'us-central1',
     memory: '256MiB',
   },
-  async (request) => {
+  async (request): Promise<StaffClaims> => {
     if (!request.auth) {
       throw new HttpsError('unauthenticated', 'Sign in required');
     }

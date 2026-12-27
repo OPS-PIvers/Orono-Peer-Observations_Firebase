@@ -66,6 +66,9 @@ export const workProductQuestion = z.object({
 });
 export type WorkProductQuestion = z.infer<typeof workProductQuestion>;
 
+/** The slice of a question an answer is shown or printed under. */
+export type QuestionText = Pick<WorkProductQuestion, 'questionId' | 'text' | 'phase'>;
+
 export const workProductQuestionInput = workProductQuestion.omit({
   createdAt: true,
   updatedAt: true,

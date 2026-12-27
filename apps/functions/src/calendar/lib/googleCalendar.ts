@@ -8,6 +8,7 @@ import {
   toDate as sharedToDate,
   type Observation,
   type ObservationWindow,
+  type GcalSendUpdates,
 } from '@ops/shared';
 import { APP_URL } from '../../lib/emailUtils.js';
 import { GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET } from '../../lib/googleOAuth.js';
@@ -256,7 +257,7 @@ export async function createObservationEvent(
   const { summary, description } = buildObservationEventContent(observation, window);
 
   const iCalUID = `observation-${observation.observationId}@orono.k12.mn.us`;
-  const sendUpdates: 'none' | 'all' = window.gcalSendUpdates === 'all' ? 'all' : 'none';
+  const sendUpdates: GcalSendUpdates = window.gcalSendUpdates === 'all' ? 'all' : 'none';
 
   const requestBody: calendar_v3.Schema$Event = {
     iCalUID,
@@ -300,7 +301,7 @@ async function insertEvent(
   cal: calendar_v3.Calendar,
   calendarId: string,
   requestBody: calendar_v3.Schema$Event,
-  sendUpdates: 'none' | 'all',
+  sendUpdates: GcalSendUpdates,
   who: 'observer' | 'observed',
   observationId: string,
 ): Promise<string | null> {
@@ -422,7 +423,7 @@ export async function updateObservationEvent(
   email: string,
   eventId: string,
   patch: calendar_v3.Schema$Event,
-  sendUpdates: 'none' | 'all' = 'none',
+  sendUpdates: GcalSendUpdates = 'none',
 ): Promise<void> {
   if (!eventId) return;
   try {

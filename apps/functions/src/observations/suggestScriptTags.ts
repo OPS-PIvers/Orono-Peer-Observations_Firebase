@@ -21,6 +21,9 @@ import {
   type AutoTagDetail,
   type RubricComponent,
   type ScriptAutoTagOptions,
+  type ModelScriptTagSuggestion,
+  type ReviewableScriptTagSuggestion,
+  type SuggestScriptTagsResult,
 } from '@ops/shared';
 import {
   assertScriptAutoTagAvailable,
@@ -38,9 +41,7 @@ import {
   markStaleSuggestions,
   parseRerunReason,
   rerunPromptContext,
-  type ModelScriptTagSuggestion,
   type StoredScriptTagRun,
-  type SuggestionStatus,
 } from './scriptTagRun.js';
 
 if (getApps().length === 0) initializeApp();
@@ -62,32 +63,6 @@ interface SuggestScriptTagsRequest {
    * the model should know this time. Without it the last result is returned.
    */
   reason?: unknown;
-}
-
-/** A suggestion enriched with everything the review dialog needs to render it. */
-export interface ReviewableScriptTagSuggestion extends ModelScriptTagSuggestion {
-  componentTitle: string;
-  /** Full text of the paragraph the span was found in, for context. */
-  paragraphText: string;
-  status: SuggestionStatus;
-}
-
-interface SuggestScriptTagsResponse {
-  suggestions: ReviewableScriptTagSuggestion[];
-  /** bg/fg for every component that appears in `suggestions`. */
-  componentColors: { componentId: string; bg: string; fg: string }[];
-  /** Suggestions the model returned that we dropped as unmatchable. */
-  skippedCount: number;
-  run: {
-    /** True when this is the saved result of an earlier run, not a new AI call. */
-    reused: boolean;
-    scope: TagScope;
-    options: ScriptAutoTagOptions;
-    createdAt: string | null;
-    createdBy: string;
-    runCount: number;
-    reason: string | null;
-  };
 }
 
 /**
@@ -127,7 +102,7 @@ export const suggestScriptTags = onCall(
     // Needed only when an admin routes auto-tag to a Claude model.
     secrets: [ANTHROPIC_API_KEY],
   },
-  async (request): Promise<SuggestScriptTagsResponse> => {
+  async (request): Promise<SuggestScriptTagsResult> => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required');
     const userEmail = request.auth.token.email?.toLowerCase();
     if (!userEmail) throw new HttpsError('unauthenticated', 'Token has no email');

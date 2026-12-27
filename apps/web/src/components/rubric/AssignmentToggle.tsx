@@ -1,6 +1,8 @@
+import type { RubricScope } from '@ops/shared';
 import { cn } from '@/lib/utils';
 
-export type AssignmentMode = 'assigned' | 'full';
+/** The Assigned / Full Rubric toggle's value; see RubricScope. */
+export type AssignmentMode = RubricScope;
 
 export interface AssignmentToggleProps {
   value: AssignmentMode;

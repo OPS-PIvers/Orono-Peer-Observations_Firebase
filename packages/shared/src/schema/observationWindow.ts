@@ -4,7 +4,7 @@ import { staffYear } from './staff.js';
 import { localDate } from './buildingSchedule.js';
 import { signupFieldAnswer } from './signupField.js';
 import { observationType } from './observation.js';
-import { BOOKING_MODES } from './settings.js';
+import { BOOKING_MODES, gcalSendUpdates } from './settings.js';
 
 /**
  * /observationWindows/{windowId} — a window during which a peer evaluator
@@ -88,7 +88,7 @@ export const observationWindow = z.object({
   defaultObservationName: z.string().trim().max(200).default(''),
   calendarEventTitle: z.string().trim().max(200).default(''),
   calendarEventDescription: z.string().trim().max(2000).default(''),
-  gcalSendUpdates: z.enum(['none', 'all']).default('none'),
+  gcalSendUpdates: gcalSendUpdates.default('none'),
 
   status: observationWindowStatus.default('open'),
 
@@ -108,23 +108,28 @@ export const createWindowInvitee = z.object({
 });
 export type CreateWindowInvitee = z.infer<typeof createWindowInvitee>;
 
-export const createObservationWindowInput = z.object({
-  bookingMode: z.enum(BOOKING_MODES),
-  startDate: localDate,
-  endDate: localDate,
-  weekdaysIncluded: z.array(z.number().int().min(0).max(6)).min(1),
-  earliestMinute: z.number().int().min(0).max(1439),
-  latestMinute: z.number().int().min(0).max(1439),
-  travelBufferMinutes: z.number().int().min(0).max(240),
-  perDayCap: z.number().int().positive().nullable().default(null),
-  signupFieldIds: z.array(z.string()).default([]),
-  defaultObservationType: observationType,
-  defaultObservationName: z.string().trim().max(200).default(''),
-  calendarEventTitle: z.string().trim().max(200).default(''),
-  calendarEventDescription: z.string().trim().max(2000).default(''),
-  gcalSendUpdates: z.enum(['none', 'all']).default('none'),
-  invitees: z.array(createWindowInvitee).min(1),
-});
+export const createObservationWindowInput = observationWindow
+  .pick({
+    bookingMode: true,
+    startDate: true,
+    endDate: true,
+    perDayCap: true,
+    signupFieldIds: true,
+    defaultObservationType: true,
+    defaultObservationName: true,
+    calendarEventTitle: true,
+    calendarEventDescription: true,
+    gcalSendUpdates: true,
+  })
+  .extend({
+    // Stricter than the stored doc: the creator must pick at least one day
+    // and give the time bounds, which the doc only defaults for old windows.
+    weekdaysIncluded: z.array(z.number().int().min(0).max(6)).min(1),
+    earliestMinute: z.number().int().min(0).max(1439),
+    latestMinute: z.number().int().min(0).max(1439),
+    travelBufferMinutes: z.number().int().min(0).max(240),
+    invitees: z.array(createWindowInvitee).min(1),
+  });
 export type CreateObservationWindowInput = z.infer<typeof createObservationWindowInput>;
 
 export const bookObservationSlotInput = z.object({

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { type DocumentData, collection, onSnapshot } from 'firebase/firestore';
-import { hydrateFirestoreDoc } from '@ops/shared';
+import { hydrateFirestoreDoc, type WithId } from '@ops/shared';
 import { db } from '@/lib/firebase';
 import { reportDocRepair } from '@/lib/firestoreDiagnostics';
 import { buildQuery, type CollectionConstraint } from './collectionQuery';
@@ -9,7 +9,7 @@ import { buildQuery, type CollectionConstraint } from './collectionQuery';
 export { buildQuery, type CollectionConstraint };
 
 export interface UseFirestoreCollectionResult<T> {
-  data: (T & { id: string })[] | null;
+  data: WithId<T>[] | null;
   loading: boolean;
   error: Error | null;
 }
@@ -44,8 +44,8 @@ export function useFirestoreCollection<T = DocumentData>(
   const constraintsKey = [constraints.map((c) => c.type).join('|'), ...keyParts].join('::');
   const queryKey: QueryKey = ['firestore-collection', collectionPath, constraintsKey];
 
-  const cached = queryClient.getQueryData<(T & { id: string })[]>(queryKey);
-  const [data, setData] = useState<(T & { id: string })[] | null>(cached ?? null);
+  const cached = queryClient.getQueryData<WithId<T>[]>(queryKey);
+  const [data, setData] = useState<WithId<T>[] | null>(cached ?? null);
   const [loading, setLoading] = useState(cached === undefined);
   const [error, setError] = useState<Error | null>(null);
 
@@ -56,7 +56,7 @@ export function useFirestoreCollection<T = DocumentData>(
       setError(null);
       return;
     }
-    const cachedNow = queryClient.getQueryData<(T & { id: string })[]>(queryKey);
+    const cachedNow = queryClient.getQueryData<WithId<T>[]>(queryKey);
     if (cachedNow !== undefined) {
       setData(cachedNow);
       setLoading(false);

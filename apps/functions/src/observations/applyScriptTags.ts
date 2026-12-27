@@ -3,7 +3,12 @@ import { onCall } from '../lib/callable.js';
 import { logger } from 'firebase-functions';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import { isObservationDocId, type Observation, type TiptapDoc } from '@ops/shared';
+import {
+  isObservationDocId,
+  type Observation,
+  type TiptapDoc,
+  type ApplyScriptTagsResult,
+} from '@ops/shared';
 import {
   applyTagsToScriptDoc,
   assertObservationTaggable,
@@ -33,14 +38,6 @@ interface ApplyScriptTagsRequest {
   suggestions?: unknown;
   /** Must match the scope the suggestions were made under. */
   scope?: unknown;
-}
-
-interface ApplyScriptTagsResponse {
-  appliedCount: number;
-  /** Approved suggestions that no longer matched the script and were dropped. */
-  rejectedCount: number;
-  /** The resulting script, so the open editor can adopt it without a reload. */
-  scriptDoc: TiptapDoc;
 }
 
 /**
@@ -75,7 +72,7 @@ export const applyScriptTags = onCall(
     memory: '256MiB',
     timeoutSeconds: 60,
   },
-  async (request): Promise<ApplyScriptTagsResponse> => {
+  async (request): Promise<ApplyScriptTagsResult> => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required');
     const userEmail = request.auth.token.email?.toLowerCase();
     if (!userEmail) throw new HttpsError('unauthenticated', 'Token has no email');
@@ -108,7 +105,7 @@ export const applyScriptTags = onCall(
       scope,
     );
 
-    const result = await db.runTransaction(async (tx): Promise<ApplyScriptTagsResponse> => {
+    const result = await db.runTransaction(async (tx): Promise<ApplyScriptTagsResult> => {
       // ── Reads first. Firestore rejects any read that follows a write in the
       // same transaction, so every re-validation below must happen up here.
       const snap = await tx.get(ctx.obsRef);

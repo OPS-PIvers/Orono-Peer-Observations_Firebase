@@ -27,6 +27,10 @@ import {
   type Rubric,
   type RubricComponent,
   type TiptapDoc,
+  type ScriptTagSuggestion,
+  type RubricScope,
+  componentColorFor,
+  type LooseTiptapNode,
 } from '@ops/shared';
 import { callerObservationAccess } from '../lib/observationAccess.js';
 
@@ -46,12 +50,7 @@ import { callerObservationAccess } from '../lib/observationAccess.js';
  * than being force-fit onto text they were never generated from.
  */
 
-/** The wire shape a suggestion travels in, both out of step 1 and into step 2. */
-export interface ScriptTagSuggestion {
-  paragraphIndex: number;
-  text: string;
-  componentId: string;
-}
+export type { ScriptTagSuggestion };
 
 export interface VerbatimFilterResult<T extends ScriptTagSuggestion = ScriptTagSuggestion> {
   /** Suggestions that still match the current script verbatim. */
@@ -191,12 +190,8 @@ export function assertObservationTaggable(
   }
 }
 
-/**
- * Which components auto-tag may use, mirroring the editor's Assigned / Full
- * Rubric toggle: just the role/year's assigned components, or every
- * component in the rubric.
- */
-export type TagScope = 'assigned' | 'full';
+/** Which components auto-tag may use; see RubricScope. */
+export type TagScope = RubricScope;
 
 /** Read a callable's `scope` field; anything other than `'full'` is `'assigned'`. */
 export function parseTagScope(raw: unknown): TagScope {
@@ -268,7 +263,7 @@ export async function resolveActiveComponents(
   }
 
   const componentColorMap = new Map<string, ComponentColor>();
-  for (const c of activeComponents) componentColorMap.set(c.id, colorFor(c));
+  for (const c of activeComponents) componentColorMap.set(c.id, componentColorFor(c));
 
   return {
     activeComponents,
@@ -336,13 +331,6 @@ export async function loadTaggingContext(
 
 // ─── Tiptap doc walking ──────────────────────────────────────────────────────
 
-interface MaybeNode {
-  type?: string;
-  text?: string;
-  marks?: { type?: string; attrs?: Record<string, unknown> }[];
-  content?: unknown[];
-}
-
 function isTextblockType(type: string): boolean {
   return type === 'paragraph' || type === 'heading' || type === 'blockquote' || type === 'listItem';
 }
@@ -350,13 +338,13 @@ function isTextblockType(type: string): boolean {
 /** Flatten the doc into one string per top-level textblock. */
 export function extractParagraphs(scriptDoc: TiptapDoc): string[] {
   const out: string[] = [];
-  function visit(node: MaybeNode | null | undefined, depth: number): string {
+  function visit(node: LooseTiptapNode | null | undefined, depth: number): string {
     if (!node || typeof node !== 'object') return '';
     if (node.type === 'text' && typeof node.text === 'string') return node.text;
     let s = '';
     if (Array.isArray(node.content)) {
       for (const c of node.content) {
-        s += visit(c as MaybeNode, depth + 1);
+        s += visit(c as LooseTiptapNode, depth + 1);
       }
     }
     if (typeof node.type === 'string' && depth > 0 && isTextblockType(node.type)) {
@@ -398,9 +386,9 @@ export function applyTagsToScriptDoc(
   let paragraphCounter = -1;
   function visit(input: unknown, depth: number): unknown {
     if (!input || typeof input !== 'object') return input;
-    const node = input as MaybeNode;
+    const node = input as LooseTiptapNode;
     const content = Array.isArray(node.content)
-      ? (node.content as MaybeNode[]).map((c) => visit(c, depth + 1) as MaybeNode)
+      ? (node.content as LooseTiptapNode[]).map((c) => visit(c, depth + 1) as LooseTiptapNode)
       : node.content;
     if (typeof node.type === 'string' && depth > 0 && isTextblockType(node.type)) {
       paragraphCounter += 1;
@@ -416,10 +404,10 @@ export function applyTagsToScriptDoc(
 }
 
 function applyTagsWithinParagraph(
-  content: MaybeNode[],
+  content: LooseTiptapNode[],
   tags: readonly ScriptTagSuggestion[],
   colorMap: ReadonlyMap<string, ComponentColor>,
-): MaybeNode[] {
+): LooseTiptapNode[] {
   // Build a flat representation of the paragraph: { text, marks } per text
   // node. Nested non-text nodes are kept as-is and treated as opaque
   // separators (they can't be split for tagging).
@@ -432,24 +420,24 @@ function applyTagsWithinParagraph(
 }
 
 function applySingleTag(
-  content: MaybeNode[],
+  content: LooseTiptapNode[],
   needle: string,
   componentId: string,
   color: ComponentColor | undefined,
-): MaybeNode[] {
+): LooseTiptapNode[] {
   // Concatenate adjacent text nodes' text to find the needle's position.
   // Mark each text node with its (start, end) offset in the paragraph
   // string so we can split the right one(s).
   interface TextSlot {
     kind: 'text';
-    node: MaybeNode;
+    node: LooseTiptapNode;
     text: string;
     start: number;
     end: number;
   }
   interface OtherSlot {
     kind: 'other';
-    node: MaybeNode;
+    node: LooseTiptapNode;
   }
   const slots: (TextSlot | OtherSlot)[] = [];
   let cursor = 0;
@@ -475,7 +463,7 @@ function applySingleTag(
   if (matchStart < 0) return content;
   const matchEnd = matchStart + needle.length;
 
-  const out: MaybeNode[] = [];
+  const out: LooseTiptapNode[] = [];
   for (const slot of slots) {
     if (slot.kind === 'other') {
       out.push(slot.node);
@@ -509,36 +497,4 @@ function applySingleTag(
     }
   }
   return out;
-}
-
-// ─── Color helper (mirror of apps/web/src/observations/component-colors.ts) ──
-
-const DEFAULT_COLOR: ComponentColor = { bg: '#eaecf5', fg: '#1d2a5d' };
-const FALLBACK_PALETTE: readonly ComponentColor[] = [
-  { bg: '#dbeafe', fg: '#1e3a8a' },
-  { bg: '#fef3c7', fg: '#78350f' },
-  { bg: '#dcfce7', fg: '#14532d' },
-  { bg: '#fce7f3', fg: '#831843' },
-  { bg: '#ede9fe', fg: '#4c1d95' },
-  { bg: '#ffedd5', fg: '#7c2d12' },
-  { bg: '#cffafe', fg: '#164e63' },
-  { bg: '#fee2e2', fg: '#7f1d1d' },
-  { bg: '#e0e7ff', fg: '#312e81' },
-  { bg: '#f3e8ff', fg: '#581c87' },
-  { bg: '#ccfbf1', fg: '#134e4a' },
-  { bg: '#fef9c3', fg: '#713f12' },
-];
-
-function hashStringToInt(value: string): number {
-  let h = 0;
-  for (let i = 0; i < value.length; i++) {
-    h = (h * 31 + value.charCodeAt(i)) | 0;
-  }
-  return Math.abs(h);
-}
-
-export function colorFor(component: RubricComponent): ComponentColor {
-  if (component.color) return component.color;
-  const idx = hashStringToInt(component.id) % FALLBACK_PALETTE.length;
-  return FALLBACK_PALETTE[idx] ?? DEFAULT_COLOR;
 }

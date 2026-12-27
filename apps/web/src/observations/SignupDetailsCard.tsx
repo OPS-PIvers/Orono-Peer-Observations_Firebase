@@ -1,15 +1,8 @@
 import { Calendar } from 'lucide-react';
-import type { SignupFieldAnswer } from '@ops/shared';
 import { formatLocalDateTime, formatLocalTime, toDate } from '@/scheduling/slotTime';
+import type { SignupDetailsDisplayProps } from '@/scheduling/SignupDetailsDisplay';
 
-interface SignupDetailsCardProps {
-  /** Scheduled start (Firestore Timestamp, Date, or ISO string). */
-  scheduledStartAt: unknown;
-  /** Scheduled end (Firestore Timestamp, Date, or ISO string). */
-  scheduledEndAt: unknown;
-  /** Sign-up field answers captured at booking. */
-  signupDetails: SignupFieldAnswer[];
-}
+type SignupDetailsCardProps = SignupDetailsDisplayProps;
 
 /**
  * Read-only card shown in the ObservationEditorPage when the observation was

@@ -1,7 +1,13 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { CalendarClock, ChevronDown, Lock, Target } from 'lucide-react';
-import type { QuestionPhase, TiptapDoc, WorkProductAnswer, WorkProductQuestion } from '@ops/shared';
+import type {
+  QuestionPhase,
+  TiptapDoc,
+  WorkProductAnswer,
+  WorkProductQuestion,
+  WithId,
+} from '@ops/shared';
 import { TiptapEditor } from '@/components/ui/tiptap-editor';
 import { cn } from '@/lib/utils';
 import { toDateInputValue, parseDateInput } from '@/utils/dateHelpers';
@@ -9,11 +15,12 @@ import { hasTiptapContent } from '@/utils/tiptapContent';
 import { SaveStatusIndicator } from './GlobalToolsBar';
 import { SelectableAnswer } from './SelectableAnswer';
 import { answerProgress, answeredAfterFinalize, type AnswerEditability } from './questionAnswers';
+import type { SaveState } from './pendingEditorWork';
 
 /** One phase's slice of the observation question bank, plus whether the
  *  current viewer may answer it right now. */
 export interface PhaseQuestionsSlot {
-  questions: readonly (WorkProductQuestion & { id: string })[];
+  questions: readonly WithId<WorkProductQuestion>[];
   editability: AnswerEditability;
 }
 
@@ -39,7 +46,7 @@ export interface QuestionsSlot {
    *  as evidence. Absent for the teacher's own view and after finalize. */
   onCaptureEvidence?:
     ((text: string, phase: QuestionPhase, questionText: string) => void) | undefined;
-  saveState: 'idle' | 'saving' | 'saved' | 'error';
+  saveState: SaveState;
   saveError: string | null;
   onRetrySave: () => void;
   isOnline: boolean;
@@ -52,7 +59,7 @@ export interface GoalsSlot {
   /** True only for the observed teacher; everyone else reads it. */
   responseEditable: boolean;
   onResponseChange: (doc: TiptapDoc) => void;
-  saveState: 'idle' | 'saving' | 'saved' | 'error';
+  saveState: SaveState;
   saveError: string | null;
   onRetrySave: () => void;
   isOnline: boolean;

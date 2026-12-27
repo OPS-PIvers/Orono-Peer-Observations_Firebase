@@ -13,6 +13,7 @@ import {
   type ObservationSlot,
   type ObservationWindow,
   type Staff,
+  type AssignObservationFromPreferenceResult,
 } from '@ops/shared';
 import { peConflicts } from './engine/timeWindows.js';
 import { recomputeBlockedSlots } from './engine/blocking.js';
@@ -43,7 +44,7 @@ const BOOKABLE_WINDOW_STATUSES: string[] = [
  */
 export const assignObservationFromPreference = onCall(
   { region: 'us-central1', memory: '512MiB', timeoutSeconds: 120 },
-  async (request) => {
+  async (request): Promise<AssignObservationFromPreferenceResult> => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required');
     const callerEmail = request.auth.token.email?.toLowerCase();
     if (!callerEmail) throw new HttpsError('unauthenticated', 'Token has no email');

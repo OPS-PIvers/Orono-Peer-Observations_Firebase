@@ -6,7 +6,7 @@
  * 4-6 = probationary P1-P3, which display as 1-3.
  */
 
-import type { StaffYear } from './schema/staff.js';
+import type { Staff, StaffYear } from './schema/staff.js';
 
 export const CYCLE_STATUSES = ['planning', 'developing', 'high', 'probationary'] as const;
 export type CycleStatus = (typeof CYCLE_STATUSES)[number];
@@ -124,11 +124,7 @@ export function isTenureTransition(year: StaffYear): boolean {
   return year === 6;
 }
 
-export interface CycleRollover {
-  year: StaffYear;
-  cycleStatus: CycleStatus;
-  summativeYear: boolean;
-}
+export type CycleRollover = Pick<Staff, 'year' | 'summativeYear'> & { cycleStatus: CycleStatus };
 
 /**
  * The status the rollover preview proposes for someone landing on `year`:

@@ -9,6 +9,7 @@ import {
   type BookingMode,
   type GcalConflictPolicy,
   type SchedulingSettings,
+  type GcalSendUpdates,
 } from '@ops/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { useFirestoreDoc } from '@/hooks/useFirestoreDoc';
@@ -238,7 +239,7 @@ export function SchedulingSettingsPage() {
             <Label>Google Calendar invites</Label>
             <select
               value={form.gcalSendUpdates}
-              onChange={(e) => set('gcalSendUpdates', e.target.value as 'none' | 'all')}
+              onChange={(e) => set('gcalSendUpdates', e.target.value as GcalSendUpdates)}
               className="border-input h-9 max-w-xs rounded-md border bg-white px-2 text-sm"
             >
               <option value="none">

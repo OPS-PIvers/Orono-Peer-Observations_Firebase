@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Observation, TiptapDoc } from '@ops/shared';
+import type { Observation, TiptapDoc, WithId } from '@ops/shared';
 import { useHydratedDraft } from '@/hooks/useHydratedDraft';
 import { registerForcedSignOutFlush } from '@/auth/forcedSignOutFlush';
-import type { AnswerSaveState } from './useWorkProductAnswers';
+import type { SaveState } from './pendingEditorWork';
 import { EMPTY_ANSWER_DOC } from './workProductAnswerDoc';
 import { forgetSavedGoals, rememberSavedGoals, withSavedGoals } from './pendingTeacherWrites';
 import { saveTeacherResponse } from './saveTeacherResponse';
@@ -13,7 +13,7 @@ export interface GoalsResponseState {
   /** Local draft for the teacher, the live Firestore value for everyone else. */
   value: TiptapDoc | undefined;
   setValue: (value: TiptapDoc) => void;
-  saveState: AnswerSaveState;
+  saveState: SaveState;
   saveError: string | null;
   retry: () => void;
 }
@@ -26,13 +26,13 @@ export interface GoalsResponseState {
  * other viewer reads the live value.
  */
 export function useGoalsResponse(
-  observation: (Observation & { id: string }) | null | undefined,
+  observation: WithId<Observation> | null | undefined,
   canWrite: boolean,
 ): GoalsResponseState {
   const [local, setLocal] = useState<TiptapDoc | undefined>(undefined);
   const localRef = useRef<TiptapDoc | undefined>(undefined);
   const hydratedRef = useRef(false);
-  const [saveState, setSaveState] = useState<AnswerSaveState>('idle');
+  const [saveState, setSaveState] = useState<SaveState>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** The last write failed and nothing has been saved since. */

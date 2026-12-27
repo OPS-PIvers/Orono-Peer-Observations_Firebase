@@ -18,6 +18,7 @@ import {
   type Role,
   type Staff,
   type UpdateEmailPreferencesInput,
+  type WithId,
 } from '@ops/shared';
 import { PageHeader } from '@/components/PageHeader';
 import { PROFICIENCY_LABELS } from '@/components/rubric/RubricGrid';
@@ -734,7 +735,7 @@ export function ProfilePage() {
 
   const finalizedByYear = useMemo(() => {
     interface Row {
-      obs: Observation & { id: string };
+      obs: WithId<Observation>;
       date: Date;
     }
     const finalized: Row[] = [];

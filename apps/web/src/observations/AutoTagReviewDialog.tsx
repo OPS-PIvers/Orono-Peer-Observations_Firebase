@@ -12,51 +12,26 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import type { AutoTagConfidence, ScriptAutoTagControls, ScriptAutoTagOptions } from '@ops/shared';
+import {
+  RERUN_REASON_MAX_LENGTH,
+  RERUN_REASON_MIN_LENGTH,
+  type AutoTagConfidence,
+  type ReviewableScriptTagSuggestion,
+  type ScriptAutoTagControls,
+  type ScriptAutoTagOptions,
+  type ScriptTagComponentColor,
+  type ScriptTagRunInfo,
+  type ScriptTagSuggestionStatus,
+} from '@ops/shared';
 import { AutoTagOptionsFields, hasAutoTagChoices } from './AutoTagOptions';
 
-/**
- * Where a suggestion stands after earlier reviews of the same run (see
- * `scriptTagRun.ts` in functions): `applied` is already in the script,
- * `stale` no longer matches it, `dismissed` was left out of an earlier Apply.
- */
-export type AutoTagSuggestionStatus = 'pending' | 'applied' | 'dismissed' | 'stale';
-
 /** A tag the AI proposed, as returned by the `suggestScriptTags` callable. */
-export interface AutoTagSuggestion {
-  paragraphIndex: number;
-  text: string;
-  componentId: string;
-  componentTitle: string;
-  /** The whole paragraph the span came from, shown as context. */
-  paragraphText: string;
-  status: AutoTagSuggestionStatus;
-  /** How sure the model said it was; null when the admin turned confidence off. */
-  confidence: AutoTagConfidence | null;
-  /** One line on what the model saw; empty when reasons were turned off. */
-  rationale: string;
-}
+export type AutoTagSuggestion = ReviewableScriptTagSuggestion;
 
-export interface AutoTagColor {
-  bg: string;
-  fg: string;
-}
+export type AutoTagColor = Omit<ScriptTagComponentColor, 'componentId'>;
 
-/** About the saved run being reviewed. */
-export interface AutoTagRunInfo {
-  /** True when this is an earlier run reopened, not a fresh AI call. */
-  reused: boolean;
-  createdAt: string | null;
-  createdBy: string;
-  runCount: number;
-  reason: string | null;
-  /** The options this run was made with. */
-  options: ScriptAutoTagOptions;
-}
-
-/** Mirrors RERUN_REASON_MIN_LENGTH in functions/src/observations/scriptTagRun.ts. */
-export const RERUN_REASON_MIN_LENGTH = 10;
-const RERUN_REASON_MAX_LENGTH = 1000;
+/** About the saved run being reviewed. Its scope travels separately. */
+export type AutoTagRunInfo = Omit<ScriptTagRunInfo, 'scope'>;
 
 /** Only one review dialog is ever mounted, so static ids are collision-free. */
 const ACCEPT_ALL_ID = 'autotag-accept-all';
@@ -87,7 +62,7 @@ const DETAIL_LABEL: Record<ScriptAutoTagOptions['detail'], string> = {
   thorough: 'Thorough',
 };
 
-const STATUS_LABEL: Partial<Record<AutoTagSuggestionStatus, string>> = {
+const STATUS_LABEL: Partial<Record<ScriptTagSuggestionStatus, string>> = {
   applied: 'Applied',
   dismissed: 'Left out last time',
   stale: 'Script changed',

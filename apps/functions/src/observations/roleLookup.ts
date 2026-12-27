@@ -1,5 +1,5 @@
 import type { Firestore } from 'firebase-admin/firestore';
-import { COLLECTIONS, type Role } from '@ops/shared';
+import { COLLECTIONS, type Role, type WithId } from '@ops/shared';
 
 /**
  * Resolve a /roles entry from the value stored on an observation/staff doc.
@@ -11,10 +11,7 @@ import { COLLECTIONS, type Role } from '@ops/shared';
  *
  * Returns the role (with its doc id) or null when nothing matches.
  */
-export async function resolveRole(
-  db: Firestore,
-  roleValue: string,
-): Promise<(Role & { id: string }) | null> {
+export async function resolveRole(db: Firestore, roleValue: string): Promise<WithId<Role> | null> {
   // Fast path: the slug is the doc id.
   const bySlug = await db.collection(COLLECTIONS.roles).doc(roleValue).get();
   if (bySlug.exists) {

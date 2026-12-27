@@ -3,7 +3,12 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { Timestamp, getFirestore } from 'firebase-admin/firestore';
-import { COLLECTIONS, type Observation, type ObservationWindow } from '@ops/shared';
+import {
+  COLLECTIONS,
+  type Observation,
+  type ObservationWindow,
+  type GcalSendUpdates,
+} from '@ops/shared';
 import {
   GOOGLE_OAUTH_CLIENT_SECRET,
   buildObservationEventContent,
@@ -105,7 +110,7 @@ async function syncObservationEvent(
   }
   const window = windowSnap.data() as ObservationWindow;
   const { summary, description } = buildObservationEventContent(observation, window);
-  const sendUpdates: 'none' | 'all' = window.gcalSendUpdates === 'all' ? 'all' : 'none';
+  const sendUpdates: GcalSendUpdates = window.gcalSendUpdates === 'all' ? 'all' : 'none';
 
   const patch: calendar_v3.Schema$Event = {
     summary,

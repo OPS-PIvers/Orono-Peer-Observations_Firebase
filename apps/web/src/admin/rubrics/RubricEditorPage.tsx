@@ -8,11 +8,7 @@ import { useHydratedDraft } from '@/hooks/useHydratedDraft';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/PageHeader';
-import { RubricGridEditor } from './RubricGridEditor';
-
-interface DraftRubric extends Rubric {
-  domains: RubricDomain[];
-}
+import { RubricGridEditor, type DraftRubric } from './RubricGridEditor';
 
 export function RubricEditorPage() {
   const { rubricId } = useParams<{ rubricId: string }>();

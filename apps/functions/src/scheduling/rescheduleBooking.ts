@@ -14,6 +14,7 @@ import {
   type ObservationSlot,
   type ObservationWindow,
   type Staff,
+  type RescheduleBookingResult,
 } from '@ops/shared';
 import { sendTemplatedEmail } from '../lib/emailUtils.js';
 import { GOOGLE_OAUTH_CLIENT_SECRET } from '../calendar/lib/googleCalendar.js';
@@ -59,7 +60,7 @@ export const rescheduleBooking = onCall(
     timeoutSeconds: 120,
     secrets: [GOOGLE_OAUTH_CLIENT_SECRET],
   },
-  async (request) => {
+  async (request): Promise<RescheduleBookingResult> => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required');
     const userEmail = request.auth.token.email?.toLowerCase();
     if (!userEmail) throw new HttpsError('unauthenticated', 'Token has no email');

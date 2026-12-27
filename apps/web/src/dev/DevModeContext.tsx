@@ -8,8 +8,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { COLLECTIONS, isAdminRole, isSpecialRole, type Staff } from '@ops/shared';
-import { useAuth, type AuthClaims } from '@/auth/AuthProvider';
+import { COLLECTIONS, isAdminRole, isSpecialRole, type Staff, type StaffClaims } from '@ops/shared';
+import { useAuth } from '@/auth/AuthProvider';
 import { useFirestoreDoc } from '@/hooks/useFirestoreDoc';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '@/lib/firebase';
@@ -32,7 +32,7 @@ interface DevModeContextValue {
   setViewAs: (email: string | null) => void;
   clear: () => void;
   /** Claims for whoever the app is rendering as. */
-  effectiveClaims: AuthClaims;
+  effectiveClaims: StaffClaims;
   /** Lowercased email of whoever the app is rendering as. */
   effectiveEmail: string;
   isDevUser: boolean;
@@ -62,13 +62,13 @@ function loadViewAs(): string | null {
 
 /** The claims the server would mint for this staff doc (mirrors
  *  syncMyClaims / onStaffWritten in functions). */
-export function claimsForStaff(staff: Pick<Staff, 'role' | 'hasAdminAccess'>): AuthClaims {
+export function claimsForStaff(staff: Pick<Staff, 'role' | 'hasAdminAccess'>): StaffClaims {
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Firestore reads bypass Zod defaults; older docs may lack this field
   const isAdmin = isAdminRole(staff.role) || (staff.hasAdminAccess ?? false);
   return { role: staff.role, isAdmin, hasSpecialAccess: isSpecialRole(staff.role) || isAdmin };
 }
 
-const LOADING_CLAIMS: AuthClaims = { role: null, hasSpecialAccess: false, isAdmin: false };
+const LOADING_CLAIMS: StaffClaims = { role: null, hasSpecialAccess: false, isAdmin: false };
 
 /**
  * Dev "view as": a developer picks a real staff member and the whole app
@@ -146,7 +146,7 @@ export function DevModeProvider({ children }: { children: ReactNode }) {
   }, []);
   const clear = useCallback(() => setStored(null), []);
 
-  const effectiveClaims = useMemo<AuthClaims>(() => {
+  const effectiveClaims = useMemo<StaffClaims>(() => {
     if (!viewAsEmail) return claims;
     return viewAsStaff ? claimsForStaff(viewAsStaff) : LOADING_CLAIMS;
   }, [claims, viewAsEmail, viewAsStaff]);
@@ -190,7 +190,7 @@ export function useDevMode(): DevModeContextValue {
 }
 
 /** The effective auth claims, as the viewed-as person when one is set. */
-export function useEffectiveClaims(): AuthClaims {
+export function useEffectiveClaims(): StaffClaims {
   return useDevMode().effectiveClaims;
 }
 

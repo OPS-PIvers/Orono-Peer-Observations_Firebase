@@ -1,4 +1,4 @@
-import type { TiptapDoc } from '@ops/shared';
+import type { LooseTiptapNode, TiptapDoc } from './schema/common.js';
 
 /** Where a tagged span came from. `script` is the evaluator's own note-taking;
  *  the other two are sentences lifted from the teacher's answers. */
@@ -15,13 +15,6 @@ export interface TaggedSpan {
   bg: string | null;
   fg: string | null;
   source: TagSource;
-}
-
-interface MaybeNode {
-  type?: string;
-  text?: string;
-  marks?: { type?: string; attrs?: Record<string, unknown> }[];
-  content?: unknown[];
 }
 
 function isTextblockType(type: string): boolean {
@@ -43,7 +36,7 @@ export function extractTaggedSpansForComponent(
   let paragraphIndex = -1;
   let currentParagraphHadMatch = false;
 
-  function visit(node: MaybeNode | null | undefined): void {
+  function visit(node: LooseTiptapNode | null | undefined): void {
     if (!node || typeof node !== 'object') return;
 
     if (typeof node.type === 'string' && isTextblockType(node.type)) {
@@ -77,7 +70,7 @@ export function extractTaggedSpansForComponent(
 
     if (Array.isArray(node.content)) {
       for (const child of node.content) {
-        visit(child as MaybeNode);
+        visit(child as LooseTiptapNode);
       }
     }
   }

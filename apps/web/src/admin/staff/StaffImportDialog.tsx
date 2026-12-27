@@ -1,6 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, FileUp, X } from 'lucide-react';
-import { COLLECTIONS, staffCycleStatus, type ModuleDoc, type Role, type Staff } from '@ops/shared';
+import {
+  COLLECTIONS,
+  staffCycleStatus,
+  type ModuleDoc,
+  type Role,
+  type Staff,
+  type WithId,
+} from '@ops/shared';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { Button } from '@/components/ui/button';
 import {
@@ -36,7 +43,7 @@ interface StaffImportDialogProps {
    *  not just the currently filtered/visible table. `null` while it loads:
    *  parsing against an empty roster would treat every row as a create and
    *  skip the checks that compare a row with the stored record. */
-  staff: (Staff & { id: string })[] | null;
+  staff: WithId<Staff>[] | null;
   onApplied: () => void;
 }
 

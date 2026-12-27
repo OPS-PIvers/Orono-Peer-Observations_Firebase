@@ -13,6 +13,7 @@ import {
   type CycleStatus,
   type Staff,
   type StaffYear,
+  type WithId,
 } from '@ops/shared';
 import { functions } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
@@ -45,7 +46,7 @@ interface RolloverDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Full, unfiltered roster — the rollover always previews every active
    *  staff member, not just the currently filtered/visible table. */
-  staff: (Staff & { id: string })[];
+  staff: WithId<Staff>[];
   onApplied: () => void;
 }
 
@@ -62,7 +63,7 @@ interface RolloverRow {
   gainsTenure: boolean;
 }
 
-function buildRows(staff: (Staff & { id: string })[]): {
+function buildRows(staff: WithId<Staff>[]): {
   rows: RolloverRow[];
   invalidYearCount: number;
 } {

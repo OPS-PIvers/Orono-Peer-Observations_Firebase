@@ -9,19 +9,15 @@ import {
   type Observation,
   type Role,
   type Rubric,
-  type RubricComponent,
   type TiptapDoc,
+  type BackfillScriptTagColorsResult,
+  componentColorFor,
+  type LooseTiptapNode,
+  type WithId,
 } from '@ops/shared';
 import { callerMeetsAccessLevel } from '../lib/callerAccess.js';
 
 if (getApps().length === 0) initializeApp();
-
-interface BackfillResponse {
-  observationsScanned: number;
-  observationsUpdated: number;
-  spansUpdated: number;
-  observationsSkipped: number;
-}
 
 /**
  * One-shot migration: walk every observation's `scriptDoc`, find any
@@ -35,7 +31,7 @@ interface BackfillResponse {
  */
 export const backfillScriptTagColors = onCall(
   { region: 'us-central1', memory: '512MiB', timeoutSeconds: 540 },
-  async (request): Promise<BackfillResponse> => {
+  async (request): Promise<BackfillScriptTagColorsResult> => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required');
     const callerEmail = request.auth.token.email?.toLowerCase();
     if (!callerEmail) throw new HttpsError('unauthenticated', 'Token has no email');
@@ -54,12 +50,9 @@ export const backfillScriptTagColors = onCall(
       db.collection(COLLECTIONS.roles).get(),
       db.collection(COLLECTIONS.rubrics).get(),
     ]);
-    const roles = rolesSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Role & { id: string });
+    const roles = rolesSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as WithId<Role>);
     const rubricsById = new Map<string, Rubric>(
-      rubricsSnap.docs.map((d) => [
-        d.id,
-        { id: d.id, ...d.data() } as unknown as Rubric & { id: string },
-      ]),
+      rubricsSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() } as unknown as WithId<Rubric>]),
     );
 
     function lookupRubric(observedRole: string): Rubric | null {
@@ -92,7 +85,7 @@ export const backfillScriptTagColors = onCall(
       const componentColors = new Map<string, ComponentColor>();
       for (const domain of rubric.domains) {
         for (const component of domain.components) {
-          componentColors.set(component.id, colorFor(component));
+          componentColors.set(component.id, componentColorFor(component));
         }
       }
 
@@ -118,13 +111,6 @@ export const backfillScriptTagColors = onCall(
   },
 );
 
-interface MaybeNode {
-  type?: string;
-  text?: string;
-  marks?: { type?: string; attrs?: Record<string, unknown> }[];
-  content?: unknown[];
-}
-
 function backfillMarksInDoc(
   doc: TiptapDoc,
   componentColors: Map<string, ComponentColor>,
@@ -133,7 +119,7 @@ function backfillMarksInDoc(
 
   function visit(input: unknown): unknown {
     if (!input || typeof input !== 'object') return input;
-    const node = input as MaybeNode;
+    const node = input as LooseTiptapNode;
 
     let nextMarks = node.marks;
     if (Array.isArray(node.marks)) {
@@ -174,36 +160,4 @@ function backfillMarksInDoc(
 
   const out = visit(doc) as TiptapDoc;
   return { doc: out, spansUpdated };
-}
-
-// ─── Color helper (mirror of apps/web/src/observations/component-colors.ts) ──
-
-const DEFAULT_COLOR: ComponentColor = { bg: '#eaecf5', fg: '#1d2a5d' };
-const FALLBACK_PALETTE: readonly ComponentColor[] = [
-  { bg: '#dbeafe', fg: '#1e3a8a' },
-  { bg: '#fef3c7', fg: '#78350f' },
-  { bg: '#dcfce7', fg: '#14532d' },
-  { bg: '#fce7f3', fg: '#831843' },
-  { bg: '#ede9fe', fg: '#4c1d95' },
-  { bg: '#ffedd5', fg: '#7c2d12' },
-  { bg: '#cffafe', fg: '#164e63' },
-  { bg: '#fee2e2', fg: '#7f1d1d' },
-  { bg: '#e0e7ff', fg: '#312e81' },
-  { bg: '#f3e8ff', fg: '#581c87' },
-  { bg: '#ccfbf1', fg: '#134e4a' },
-  { bg: '#fef9c3', fg: '#713f12' },
-];
-
-function hashStringToInt(value: string): number {
-  let h = 0;
-  for (let i = 0; i < value.length; i++) {
-    h = (h * 31 + value.charCodeAt(i)) | 0;
-  }
-  return Math.abs(h);
-}
-
-function colorFor(component: RubricComponent): ComponentColor {
-  if (component.color) return component.color;
-  const idx = hashStringToInt(component.id) % FALLBACK_PALETTE.length;
-  return FALLBACK_PALETTE[idx] ?? DEFAULT_COLOR;
 }

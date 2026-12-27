@@ -7,6 +7,7 @@ import {
   type AiModel,
   type AiUsageDaily,
   type AiUsageEvent,
+  type WithId,
 } from '@ops/shared';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -27,8 +28,8 @@ import { AI_FEATURE_TITLES } from './aiFeatures';
 
 interface SpendingPanelProps {
   models: readonly AiModel[];
-  daily: (AiUsageDaily & { id: string })[] | null;
-  events: (AiUsageEvent & { id: string })[] | null;
+  daily: WithId<AiUsageDaily>[] | null;
+  events: WithId<AiUsageEvent>[] | null;
   loading: boolean;
   error: Error | null;
 }
@@ -424,7 +425,7 @@ function RecentCalls({
   labelFor,
   colors,
 }: {
-  events: readonly (AiUsageEvent & { id: string })[];
+  events: readonly WithId<AiUsageEvent>[];
   labelFor: (id: string) => string;
   colors: Map<string, string>;
 }) {

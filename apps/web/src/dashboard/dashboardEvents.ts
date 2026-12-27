@@ -12,6 +12,7 @@ import {
   type StepOpenPanel,
   type WatchedKind,
   type WorkProductQuestion,
+  type StepCheck,
 } from '@ops/shared';
 
 /**
@@ -51,12 +52,7 @@ export interface DeriveContext {
 }
 
 /** One evaluator check-off as the dashboard reads it (see stepCheck.ts). */
-export interface StepCheckRecord {
-  stepId: string;
-  checkedBy: string;
-  checkedByName: string;
-  checkedAt: Date | null;
-}
+export type StepCheckRecord = Omit<StepCheck, 'checkedAt'> & { checkedAt: Date | null };
 
 /** Check-offs grouped the way `stepCheckScope` stores them. */
 export interface StepChecksIndex {

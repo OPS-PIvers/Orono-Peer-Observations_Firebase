@@ -1,3 +1,5 @@
+import type { ObservationWindow, WindowInvitee } from './observationWindow.js';
+
 /**
  * Window invite view: `/windowInviteViews/{windowId}_{email}`, the part of an
  * observation window one invitee is allowed to read. Written only by the
@@ -40,27 +42,16 @@ const VIEW_DEFAULTS: Partial<Record<(typeof WINDOW_INVITE_VIEW_FIELDS)[number], 
 
 /** One of the reader's own invite entries (a person invited at two
  *  buildings has two). */
-export interface WindowInviteEntry {
-  buildingId: string;
-  inviteToken: string;
-  bookedSlotId: string | null;
-}
+export type WindowInviteEntry = Pick<WindowInvitee, 'buildingId' | 'inviteToken' | 'bookedSlotId'>;
 
 /** Shape the client reads. Window fields are as stored on the window. */
-export interface WindowInviteView {
-  windowId: string;
+export type WindowInviteView = Pick<
+  ObservationWindow,
+  'windowId' | (typeof WINDOW_INVITE_VIEW_FIELDS)[number]
+> & {
   email: string;
-  observerEmail: string;
-  observerName: string;
-  bookingMode: 'direct' | 'day-preference';
-  status: string;
-  startDate: string;
-  endDate: string;
-  weekdaysIncluded: number[];
-  perDayCap: number | null;
-  dayCounts: Record<string, number>;
   entries: WindowInviteEntry[];
-}
+};
 
 export function windowInviteViewId(windowId: string, email: string): string {
   return `${windowId}_${email.toLowerCase()}`;
