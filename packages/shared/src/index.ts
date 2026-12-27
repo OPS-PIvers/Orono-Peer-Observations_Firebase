@@ -22,3 +22,4 @@ export * from './toDate.js';
 export * from './url.js';
 export * from './scriptAutoTagOptions.js';
 export * from './transcriptSummary.js';
+export * from './callableResults.js';

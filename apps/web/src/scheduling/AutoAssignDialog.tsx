@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { httpsCallable } from 'firebase/functions';
-import type { AssignObservationFromPreferenceInput, ObservationWindow } from '@ops/shared';
+import type {
+  AssignObservationFromPreferenceInput,
+  ObservationWindow,
+  AssignObservationFromPreferenceResult,
+} from '@ops/shared';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -29,14 +33,10 @@ import {
 import { formatLocalTime, formatYMD } from './slotTime';
 import { assertWritable } from '@/dev/viewAsGuard';
 
-interface AssignResult {
-  observationId: string;
-}
-
-const assignFromPreferenceFn = httpsCallable<AssignObservationFromPreferenceInput, AssignResult>(
-  functions,
-  'assignObservationFromPreference',
-);
+const assignFromPreferenceFn = httpsCallable<
+  AssignObservationFromPreferenceInput,
+  AssignObservationFromPreferenceResult
+>(functions, 'assignObservationFromPreference');
 
 const SELECT_CLASS = 'border-input bg-background h-9 rounded-md border px-2 text-sm';
 

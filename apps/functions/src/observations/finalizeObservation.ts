@@ -16,6 +16,7 @@ import {
   type RoleYearMapping,
   type Rubric,
   isObservationDocId,
+  type ObservationPdfResult,
 } from '@ops/shared';
 import {
   DRIVE_SECRETS,
@@ -120,7 +121,7 @@ export const finalizeObservation = onCall(
     timeoutSeconds: 300,
     maxInstances: 10,
   },
-  async (request) => {
+  async (request): Promise<ObservationPdfResult> => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required');
     const userEmail = request.auth.token.email?.toLowerCase();
     if (!userEmail) throw new HttpsError('unauthenticated', 'Token has no email');

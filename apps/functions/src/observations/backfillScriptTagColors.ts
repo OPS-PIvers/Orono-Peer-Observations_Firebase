@@ -11,17 +11,11 @@ import {
   type Rubric,
   type RubricComponent,
   type TiptapDoc,
+  type BackfillScriptTagColorsResult,
 } from '@ops/shared';
 import { callerMeetsAccessLevel } from '../lib/callerAccess.js';
 
 if (getApps().length === 0) initializeApp();
-
-interface BackfillResponse {
-  observationsScanned: number;
-  observationsUpdated: number;
-  spansUpdated: number;
-  observationsSkipped: number;
-}
 
 /**
  * One-shot migration: walk every observation's `scriptDoc`, find any
@@ -35,7 +29,7 @@ interface BackfillResponse {
  */
 export const backfillScriptTagColors = onCall(
   { region: 'us-central1', memory: '512MiB', timeoutSeconds: 540 },
-  async (request): Promise<BackfillResponse> => {
+  async (request): Promise<BackfillScriptTagColorsResult> => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required');
     const callerEmail = request.auth.token.email?.toLowerCase();
     if (!callerEmail) throw new HttpsError('unauthenticated', 'Token has no email');

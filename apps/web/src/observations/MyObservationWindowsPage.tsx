@@ -7,6 +7,7 @@ import {
   COLLECTIONS,
   type CancelObservationWindowInput,
   type ObservationWindow,
+  type OkResult,
 } from '@ops/shared';
 import { useObservationOversight } from '@/auth/observationOversight';
 import { useGoBack } from '@/hooks/useGoBack';
@@ -29,11 +30,7 @@ import { EditObservationWindowDialog } from './EditObservationWindowDialog';
 import { useEffectiveEmail } from '@/dev/DevModeContext';
 import { assertWritable } from '@/dev/viewAsGuard';
 
-interface CancelResult {
-  ok: true;
-}
-
-const cancelObservationWindowFn = httpsCallable<CancelObservationWindowInput, CancelResult>(
+const cancelObservationWindowFn = httpsCallable<CancelObservationWindowInput, OkResult>(
   functions,
   'cancelObservationWindow',
 );

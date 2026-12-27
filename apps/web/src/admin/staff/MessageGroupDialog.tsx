@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { orderBy, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { COLLECTIONS, type EmailTemplate, type Staff } from '@ops/shared';
+import {
+  COLLECTIONS,
+  type EmailTemplate,
+  type Staff,
+  type SendBulkManualEmailResult,
+} from '@ops/shared';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { functions } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
@@ -31,12 +36,6 @@ const SELECT_CLASSNAME =
  * the callable enforces the real cap regardless.
  */
 const MAX_BULK_RECIPIENTS = 200;
-
-export interface SendBulkManualEmailResult {
-  requested: number;
-  sent: number;
-  suppressed: string[];
-}
 
 const sendBulkManualEmailFn = httpsCallable<
   { templateId: string; toEmails: string[]; vars?: Record<string, string> },

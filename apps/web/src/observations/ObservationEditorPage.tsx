@@ -36,6 +36,7 @@ import {
   type WorkProductQuestion,
   roleYearMappingDocId,
   displayYear,
+  type ObservationPdfResult,
 } from '@ops/shared';
 import { useDevMode } from '@/dev/DevModeContext';
 import { assertWritable } from '@/dev/viewAsGuard';
@@ -105,12 +106,6 @@ import {
 
 const EMPTY_QUESTIONS: readonly WorkProductQuestion[] = [];
 
-interface FinalizeResponse {
-  pdfDriveFileId: string;
-  driveFolderId: string;
-  pdfWebViewLink: string;
-}
-
 // The SDK gives up after 70s by default; this function may run for 300s
 // (renderer cold start + Drive), and a client-side timeout would show
 // "failed" while the server finishes. Server timeout plus a margin.
@@ -118,7 +113,7 @@ const LONG_CALLABLE_TIMEOUT_MS = 310_000;
 
 const finalizeObservationFn = httpsCallable<
   { observationId: string; deleteAudio: boolean },
-  FinalizeResponse
+  ObservationPdfResult
 >(functions, 'finalizeObservation', { timeout: LONG_CALLABLE_TIMEOUT_MS });
 
 const reopenObservationFn = httpsCallable<ReopenObservationInput, { ok: boolean }>(
@@ -128,7 +123,7 @@ const reopenObservationFn = httpsCallable<ReopenObservationInput, { ok: boolean 
 
 // Same response shape as finalizeObservation — both hand back the fresh PDF's
 // Drive identifiers so the UI can link straight to it.
-const regenerateObservationPdfFn = httpsCallable<{ observationId: string }, FinalizeResponse>(
+const regenerateObservationPdfFn = httpsCallable<{ observationId: string }, ObservationPdfResult>(
   functions,
   'regenerateObservationPdf',
   { timeout: LONG_CALLABLE_TIMEOUT_MS },
@@ -360,7 +355,7 @@ export function ObservationEditorPage() {
   const [audioBusy, setAudioBusy] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
-  const [justFinalized, setJustFinalized] = useState<FinalizeResponse | null>(null);
+  const [justFinalized, setJustFinalized] = useState<ObservationPdfResult | null>(null);
 
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reopening, setReopening] = useState(false);
@@ -376,7 +371,7 @@ export function ObservationEditorPage() {
   const [regenerateOpen, setRegenerateOpen] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [regenerateError, setRegenerateError] = useState<string | null>(null);
-  const [justRegenerated, setJustRegenerated] = useState<FinalizeResponse | null>(null);
+  const [justRegenerated, setJustRegenerated] = useState<ObservationPdfResult | null>(null);
 
   // Sticky chrome ref — `EditorChrome` consumes it via `usePublishChromeHeight`
   // so `DomainSection.tsx`'s `top-[var(--page-chrome-h)]` resolves correctly.
@@ -2118,7 +2113,7 @@ function FinalizedBanner({
   result,
   observedEmail,
 }: {
-  result: FinalizeResponse;
+  result: ObservationPdfResult;
   observedEmail: string;
 }) {
   return (
@@ -2137,7 +2132,7 @@ function FinalizedBanner({
   );
 }
 
-function RegeneratedBanner({ result }: { result: FinalizeResponse }) {
+function RegeneratedBanner({ result }: { result: ObservationPdfResult }) {
   return (
     <PdfResultBanner
       icon={<RefreshCw className="text-primary mt-0.5 h-5 w-5 flex-shrink-0" />}
