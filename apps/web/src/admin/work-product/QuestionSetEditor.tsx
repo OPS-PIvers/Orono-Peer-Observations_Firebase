@@ -21,6 +21,7 @@ import {
   type QuestionPhase,
   type QuestionType,
   type WorkProductQuestion,
+  type WithId,
 } from '@ops/shared';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { db } from '@/lib/firebase';
@@ -53,7 +54,7 @@ export const PHASE_LABELS: Record<QuestionPhase, string> = {
   post: 'Reflection',
 };
 
-type QuestionRow = WorkProductQuestion & { id: string };
+type QuestionRow = WithId<WorkProductQuestion>;
 
 export interface QuestionSetEditorProps {
   /** GLOBAL_QUESTION_SET, ADMIN_DEFAULT_QUESTION_SET or a building set. */

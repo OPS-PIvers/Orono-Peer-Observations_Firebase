@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, FileText, Loader2 } from 'lucide-react';
 import { Timestamp, limit, orderBy, where } from 'firebase/firestore';
-import { COLLECTIONS, OBSERVATION_STATUS, type Observation } from '@ops/shared';
+import { COLLECTIONS, OBSERVATION_STATUS, type Observation, type WithId } from '@ops/shared';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { Button } from '@/components/ui/button';
 
@@ -112,7 +112,7 @@ export function RecentObservationsStrip({ observedEmail }: RecentObservationsStr
   );
 }
 
-function ObservationCard({ obs }: { obs: Observation & { id: string } }) {
+function ObservationCard({ obs }: { obs: WithId<Observation> }) {
   const finalizedDate = formatFinalizedDate(obs.finalizedAt);
   const heading = obs.observationName || `${obs.type} observation`;
   const pdfHref = obs.pdfDriveFileId

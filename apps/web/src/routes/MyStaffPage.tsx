@@ -12,6 +12,7 @@ import {
   type Building,
   type Role,
   type Staff,
+  type WithId,
 } from '@ops/shared';
 import { useEffectiveClaims, useEffectiveEmail, useIsViewingAs } from '@/dev/DevModeContext';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
@@ -58,7 +59,7 @@ import {
 import { CreateObservationDialog } from '@/observations/CreateObservationDialog';
 import { yearLabel } from '@/utils/staffFormatting';
 
-type StaffRow = Staff & { id: string };
+type StaffRow = WithId<Staff>;
 
 const VIEW_AS_READ_ONLY = 'Read-only while viewing as someone else';
 type StaffTab = 'all' | 'probationary' | 'highCycle';

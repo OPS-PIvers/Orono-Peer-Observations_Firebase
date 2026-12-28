@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, Search } from 'lucide-react';
-import { COLLECTIONS, canObserve, type Role, type Staff } from '@ops/shared';
+import { COLLECTIONS, canObserve, type Role, type Staff, type WithId } from '@ops/shared';
 import { PageHeader } from '@/components/PageHeader';
 import { Skeleton } from '@/components/Skeleton';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
@@ -57,7 +57,7 @@ export function NewObservationPage() {
   const [yearFilter, setYearFilter] = useState<string>('all');
   const [buildingFilter, setBuildingFilter] = useState<string>('all');
   const [activeOnly, setActiveOnly] = useState(true);
-  const [selected, setSelected] = useState<(Staff & { id: string }) | null>(null);
+  const [selected, setSelected] = useState<WithId<Staff> | null>(null);
 
   // Distinct values for the filter dropdowns. Role filter values are slugs;
   // include both configured roles and legacy free-text values present on

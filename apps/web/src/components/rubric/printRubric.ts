@@ -1,8 +1,8 @@
-import { PROFICIENCY_LEVELS, type Rubric } from '@ops/shared';
+import { PROFICIENCY_LEVELS, type Rubric, type RubricScope } from '@ops/shared';
 import qrcode from 'qrcode-generator';
 import { PROFICIENCY_LABELS } from './proficiencyLabels';
 
-export type PrintScope = 'assigned' | 'full';
+export type PrintScope = RubricScope;
 
 /** Choices an observer makes in the print dialog. Teachers printing their
  *  own rubric get {@link VIEW_PRINT_CONTENT}: what they see on screen. */

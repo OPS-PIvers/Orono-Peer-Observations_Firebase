@@ -19,6 +19,10 @@ import {
   type WindowInviteEntry,
   type WindowInviteView,
   windowInviteViewId,
+  type BookObservationSlotResult,
+  type RescheduleBookingResult,
+  type OkResult,
+  type WithId,
 } from '@ops/shared';
 import { PageHeader } from '@/components/PageHeader';
 import { Skeleton } from '@/components/Skeleton';
@@ -41,22 +45,12 @@ import { formatLocalDateTime, formatLocalTime, formatYMD } from './slotTime';
 import { useEffectiveEmail } from '@/dev/DevModeContext';
 import { assertWritable } from '@/dev/viewAsGuard';
 
-interface BookResult {
-  observationId: string;
-  /** True when the admin conflict policy is 'warn' and the chosen time
-   *  overlaps an event on the observer's real Google Calendar. */
-  calendarConflictWarning?: boolean;
-}
-interface OkResult {
-  ok: true;
-}
-
 // Booking, cancelling and rescheduling call Google Calendar and may run for
 // 120s server-side; the SDK's default 70s timeout would report a failure for
 // a booking that then goes through.
 const BOOKING_CALLABLE_TIMEOUT = { timeout: 130_000 };
 
-const bookObservationSlotFn = httpsCallable<BookObservationSlotInput, BookResult>(
+const bookObservationSlotFn = httpsCallable<BookObservationSlotInput, BookObservationSlotResult>(
   functions,
   'bookObservationSlot',
   BOOKING_CALLABLE_TIMEOUT,
@@ -70,10 +64,11 @@ const cancelBookingFn = httpsCallable<CancelBookingInput, OkResult>(
   'cancelBooking',
   BOOKING_CALLABLE_TIMEOUT,
 );
-const rescheduleBookingFn = httpsCallable<
-  RescheduleBookingInput,
-  { observationId: string | null; calendarConflictWarning?: boolean }
->(functions, 'rescheduleBooking', BOOKING_CALLABLE_TIMEOUT);
+const rescheduleBookingFn = httpsCallable<RescheduleBookingInput, RescheduleBookingResult>(
+  functions,
+  'rescheduleBooking',
+  BOOKING_CALLABLE_TIMEOUT,
+);
 const checkSlotConflictsFn = httpsCallable<CheckSlotConflictsInput, CheckSlotConflictsResult>(
   functions,
   'checkSlotConflicts',
@@ -82,7 +77,7 @@ const checkSlotConflictsFn = httpsCallable<CheckSlotConflictsInput, CheckSlotCon
 const CONFLICT_WARNING_TEXT =
   "Heads up: this time overlaps an event on your observer's Google Calendar. They may reach out to adjust.";
 
-type SlotDoc = ObservationSlot & { id: string };
+type SlotDoc = WithId<ObservationSlot>;
 
 const WEEKDAY_MS = 24 * 60 * 60 * 1000;
 

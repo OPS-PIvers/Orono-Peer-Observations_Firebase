@@ -25,7 +25,8 @@
  * initiate a write. Don't merge them.
  */
 
-export type EditorSavingState = 'idle' | 'saving' | 'saved' | 'error';
+/** Where an autosaving editor surface's last write stands. */
+export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
 /**
  * The two mutable refs the predicate reads, narrowed to what it actually
@@ -35,7 +36,7 @@ export interface PendingEditorWorkRefs {
   /** ObservationEditorPage's `flushTimer` — the autosave debounce handle. */
   flushTimer: { current: ReturnType<typeof setTimeout> | null };
   /** ObservationEditorPage's `savingStateRef` — mirror of `savingState`. */
-  savingState: { current: EditorSavingState };
+  savingState: { current: SaveState };
 }
 
 /** True when an edit exists locally that Firestore has not accepted yet. */

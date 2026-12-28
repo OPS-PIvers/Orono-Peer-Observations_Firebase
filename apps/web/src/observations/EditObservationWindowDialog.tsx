@@ -9,6 +9,7 @@ import {
   type Staff,
   type UpdateObservationWindowInput,
   type WindowInvitee,
+  type WithId,
 } from '@ops/shared';
 import { functions } from '@/lib/firebase';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
@@ -57,7 +58,7 @@ export interface EditObservationWindowDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The window being edited (live doc from the list page). */
-  window: (ObservationWindow & { id: string }) | null;
+  window: WithId<ObservationWindow> | null;
   onSaved: () => void;
 }
 

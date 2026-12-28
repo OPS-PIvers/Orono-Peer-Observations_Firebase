@@ -17,6 +17,7 @@ import {
   type Role,
   type WorkProductQuestion,
   displayYear,
+  type WithId,
 } from '@ops/shared';
 import {
   APP_URL,
@@ -109,7 +110,7 @@ async function sendPhaseReminder(args: {
   db: FirebaseFirestore.Firestore;
   docSnap: FirebaseFirestore.QueryDocumentSnapshot;
   phase: QuestionPhase;
-  template: EmailTemplate & { id: string };
+  template: WithId<EmailTemplate>;
   activeQuestions: WorkProductQuestion[];
   rolesLookup: Map<string, string>;
   week: string;

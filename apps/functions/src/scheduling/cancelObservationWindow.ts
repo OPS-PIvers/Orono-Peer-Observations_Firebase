@@ -11,6 +11,7 @@ import {
   cancelObservationWindowInput,
   type ObservationSlot,
   type ObservationWindow,
+  type OkResult,
 } from '@ops/shared';
 import { assertCanManageWindow } from './windowAccess.js';
 
@@ -27,7 +28,7 @@ const MAX_BATCH_WRITES = 450;
  */
 export const cancelObservationWindow = onCall(
   { region: 'us-central1', memory: '256MiB', timeoutSeconds: 120 },
-  async (request) => {
+  async (request): Promise<OkResult> => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required');
     const userEmail = request.auth.token.email?.toLowerCase();
     if (!userEmail) throw new HttpsError('unauthenticated', 'Token has no email');

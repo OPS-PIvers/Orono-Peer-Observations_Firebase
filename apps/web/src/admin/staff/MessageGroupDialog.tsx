@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { orderBy, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { COLLECTIONS, type EmailTemplate, type Staff } from '@ops/shared';
+import {
+  COLLECTIONS,
+  type EmailTemplate,
+  type Staff,
+  type SendBulkManualEmailResult,
+  type WithId,
+} from '@ops/shared';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { functions } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
@@ -32,12 +38,6 @@ const SELECT_CLASSNAME =
  */
 const MAX_BULK_RECIPIENTS = 200;
 
-export interface SendBulkManualEmailResult {
-  requested: number;
-  sent: number;
-  suppressed: string[];
-}
-
 const sendBulkManualEmailFn = httpsCallable<
   { templateId: string; toEmails: string[]; vars?: Record<string, string> },
   SendBulkManualEmailResult
@@ -47,13 +47,13 @@ interface MessageGroupDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Currently-selected staff rows from the Staff page's bulk-select. */
-  selectedRows: (Staff & { id: string })[];
+  selectedRows: WithId<Staff>[];
   onSent: () => void;
 }
 
 type Step = 'compose' | 'confirm';
 
-type ManualTemplate = EmailTemplate & { id: string };
+type ManualTemplate = WithId<EmailTemplate>;
 
 /**
  * What the dialog is showing right now. Body and footer both render from this

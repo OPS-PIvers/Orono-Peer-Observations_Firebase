@@ -10,6 +10,7 @@ import {
   type AppSettings,
   type Building,
   type ReflectionUnlockMode,
+  type WithId,
 } from '@ops/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
@@ -92,7 +93,7 @@ const SET_LABELS: Record<string, string> = {
 };
 
 /** Who uses a building's set. Only console admins change it. */
-function AppliesToSetting({ building }: { building: Building & { id: string } }) {
+function AppliesToSetting({ building }: { building: WithId<Building> }) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Firestore reads bypass Zod defaults; older docs lack this field

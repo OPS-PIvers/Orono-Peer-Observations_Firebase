@@ -1,5 +1,5 @@
 import { Timestamp } from 'firebase/firestore';
-import type { TranscriptionJob } from '@ops/shared';
+import type { TranscriptionJob, WithId } from '@ops/shared';
 
 /**
  * Pure helpers for deriving per-recording transcription state from a flat
@@ -25,9 +25,9 @@ export function toMillis(value: unknown): number {
  *  an original attempt plus a re-transcribe) down to the most recent job
  *  per `audioDriveFileId`, which is what the UI should reflect. */
 export function groupLatestJobsByAudioFileId(
-  jobs: (TranscriptionJob & { id: string })[],
-): Record<string, TranscriptionJob & { id: string }> {
-  const result: Record<string, TranscriptionJob & { id: string }> = {};
+  jobs: WithId<TranscriptionJob>[],
+): Record<string, WithId<TranscriptionJob>> {
+  const result: Record<string, WithId<TranscriptionJob>> = {};
   for (const job of jobs) {
     const existing = result[job.audioDriveFileId];
     if (!existing || toMillis(job.createdAt) >= toMillis(existing.createdAt)) {

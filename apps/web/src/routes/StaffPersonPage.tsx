@@ -19,6 +19,7 @@ import {
   type ObservationStatus,
   type Role,
   type Staff,
+  type WithId,
 } from '@ops/shared';
 import { useDocument } from '@/hooks/useDocument';
 import { useObserverScope } from '@/hooks/useObserverScope';
@@ -154,9 +155,7 @@ export function StaffPersonPage() {
   const emailMenuRef = useRef<HTMLDivElement>(null);
   const sendSuccessTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [emailMenuOpen, setEmailMenuOpen] = useState(false);
-  const [selectedTemplate, setSelectedTemplate] = useState<(EmailTemplate & { id: string }) | null>(
-    null,
-  );
+  const [selectedTemplate, setSelectedTemplate] = useState<WithId<EmailTemplate> | null>(null);
   const [sendDialogOpen, setSendDialogOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -522,7 +521,7 @@ function ObservationCard({
   onCancelDelete,
   onConfirmDelete,
 }: {
-  observation: Observation & { id: string };
+  observation: WithId<Observation>;
   showType: boolean;
   canDelete: boolean;
   confirmingDelete: boolean;

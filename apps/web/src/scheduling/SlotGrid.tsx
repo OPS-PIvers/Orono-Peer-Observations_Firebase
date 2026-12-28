@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import type { ObservationSlot } from '@ops/shared';
+import type { ObservationSlot, WithId } from '@ops/shared';
 import { Button } from '@/components/ui/button';
 import { formatLocalTime, formatYMD } from './slotTime';
 
-type Slot = ObservationSlot & { id: string };
+type Slot = WithId<ObservationSlot>;
 
 export interface SlotGridProps {
   /** Live slots for the invitee's building (caller filters by buildingId). */

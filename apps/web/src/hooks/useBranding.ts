@@ -1,14 +1,15 @@
-import { APP_SETTINGS_DOC_ID, COLLECTIONS, OPS_BRAND, type AppSettings } from '@ops/shared';
+import {
+  APP_SETTINGS_DOC_ID,
+  COLLECTIONS,
+  OPS_BRAND,
+  type AppSettings,
+  type Branding,
+} from '@ops/shared';
 import { useFirestoreDoc } from './useFirestoreDoc';
 
-export interface BrandingValues {
-  appName: string;
-  primaryColor: string;
-  /** Uploaded horizontal logo URL, or null to fall back to the packaged logo. */
-  logoUrl: string | null;
-  /** Uploaded square icon URL, or null to fall back to the packaged icon. */
-  iconUrl: string | null;
-}
+/** Branding with every field resolved. `logoUrl` / `iconUrl` are null to
+ *  fall back to the packaged logo and icon. */
+export type BrandingValues = Branding;
 
 /**
  * Resolved app branding from /appSettings/global, with OPS defaults applied.

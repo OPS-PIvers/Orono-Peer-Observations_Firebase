@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { deleteField, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { APP_SETTINGS_DOC_ID, COLLECTIONS, rateLimits, type AppSettings } from '@ops/shared';
+import {
+  APP_SETTINGS_DOC_ID,
+  COLLECTIONS,
+  rateLimits,
+  type AppSettings,
+  type MigrateRolesToSlugsResult,
+  type BackfillScriptTagColorsResult,
+} from '@ops/shared';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { useFirestoreDoc } from '@/hooks/useFirestoreDoc';
@@ -13,33 +20,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PageHeader } from '@/components/PageHeader';
 
-interface MigrateRolesResult {
-  staffMigrated: number;
-  staffAlreadySlug: number;
-  staffUnmatched: { email: string; rawRole: string }[];
-  observationsMigrated: number;
-  observationsAlreadySlug: number;
-  observationsUnmatched: { observationId: string; rawRole: string }[];
-}
-
-interface BackfillResult {
-  observationsScanned: number;
-  observationsUpdated: number;
-  spansUpdated: number;
-  observationsSkipped: number;
-}
-
 const RATE_LIMIT_DEFAULTS = rateLimits.parse({});
 
-const migrateRolesToSlugsFn = httpsCallable<Record<string, never>, MigrateRolesResult>(
+const migrateRolesToSlugsFn = httpsCallable<Record<string, never>, MigrateRolesToSlugsResult>(
   functions,
   'migrateRolesToSlugs',
 );
 
-const backfillScriptTagColorsFn = httpsCallable<Record<string, never>, BackfillResult>(
-  functions,
-  'backfillScriptTagColors',
-);
+const backfillScriptTagColorsFn = httpsCallable<
+  Record<string, never>,
+  BackfillScriptTagColorsResult
+>(functions, 'backfillScriptTagColors');
 
 const SETTINGS_PATH = `${COLLECTIONS.appSettings}/${APP_SETTINGS_DOC_ID}`;
 
@@ -408,7 +399,7 @@ export function SettingsPage() {
 
 function MaintenanceSection() {
   const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<MigrateRolesResult | null>(null);
+  const [result, setResult] = useState<MigrateRolesToSlugsResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -528,7 +519,7 @@ function MaintenanceSection() {
 
 function BackfillScriptTagColorsCard() {
   const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<BackfillResult | null>(null);
+  const [result, setResult] = useState<BackfillScriptTagColorsResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 

@@ -19,13 +19,13 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createForcedSignOutFlushCallback,
   hasPendingEditorWork,
-  type EditorSavingState,
+  type SaveState,
   type PendingEditorWorkRefs,
 } from './pendingEditorWork';
 
 function makeRefs(overrides?: {
   flushTimer?: ReturnType<typeof setTimeout> | null;
-  savingState?: EditorSavingState;
+  savingState?: SaveState;
 }): PendingEditorWorkRefs {
   return {
     flushTimer: { current: overrides?.flushTimer ?? null },

@@ -4,6 +4,7 @@ import {
   type CycleStatus,
   type Staff,
   type StaffYear,
+  type WithId,
 } from '@ops/shared';
 import type { DocumentData } from 'firebase/firestore';
 import type { BulkEditField } from './bulkEditRisk';
@@ -51,7 +52,7 @@ export type BulkEditPlan =
 export function buildBulkEditPlan(
   field: BulkEditField,
   values: BulkEditValues,
-  rows: readonly (Staff & { id: string })[],
+  rows: readonly WithId<Staff>[],
 ): BulkEditPlan {
   const patches = new Map<string, DocumentData>();
   const everyRow = (patch: DocumentData) => {

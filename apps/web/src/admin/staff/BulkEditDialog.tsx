@@ -11,6 +11,7 @@ import {
   type Role,
   type Staff,
   type StaffYear,
+  type WithId,
 } from '@ops/shared';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { Button } from '@/components/ui/button';
@@ -47,7 +48,7 @@ interface BulkEditDialogProps {
   field: BulkEditField | null;
   /** Selected staff rows. Pulled by the page so we can compute per-row patches
    *  for set-union/set-difference fields. */
-  selectedRows: (Staff & { id: string })[];
+  selectedRows: WithId<Staff>[];
   onApplied: () => void;
 }
 

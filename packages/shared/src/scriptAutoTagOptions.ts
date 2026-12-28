@@ -1,3 +1,5 @@
+import type { TiptapDoc } from './schema/common.js';
+
 /**
  * Options the observer picks for a script auto-tag run. The web app sends
  * them with `suggestScriptTags`; the function turns them into prompt
@@ -157,4 +159,93 @@ export function clampScriptAutoTagOptions(
     detail: DETAIL_FALLBACKS[options.detail].find((d) => controls.detail[d]) ?? 'balanced',
     rationale: options.rationale && controls.rationale,
   };
+}
+
+// --- suggestScriptTags / applyScriptTags contract ---------------------------
+
+/**
+ * Which rubric components a view or action covers, matching the editor's
+ * Assigned / Full Rubric toggle: just the role/year's assigned components,
+ * or every component in the rubric. Auto-tag runs and rubric printing use it too.
+ */
+export type RubricScope = 'assigned' | 'full';
+
+/**
+ * A re-run must say what changed. Short enough not to be a chore, long enough
+ * that "x" or "again" doesn't pass.
+ */
+export const RERUN_REASON_MIN_LENGTH = 10;
+export const RERUN_REASON_MAX_LENGTH = 1000;
+
+/**
+ * Where each suggestion stands after the observer's last Apply:
+ * - `pending`   never decided (the run was reviewed and cancelled, or not yet reviewed)
+ * - `applied`   written to the script
+ * - `dismissed` the observer unchecked it and applied the rest
+ * - `stale`     approved, but the script had changed so it no longer matched
+ */
+export type ScriptTagSuggestionStatus = 'pending' | 'applied' | 'dismissed' | 'stale';
+
+/** The wire shape a suggestion travels in, both out of step 1 and into step 2. */
+export interface ScriptTagSuggestion {
+  paragraphIndex: number;
+  text: string;
+  componentId: string;
+}
+
+/** What the model returns for one tag, before the verbatim check. */
+export interface ModelScriptTagSuggestion extends ScriptTagSuggestion {
+  /** Null when the admin turned confidence off. */
+  confidence: AutoTagConfidence | null;
+  /** One line on what the model saw; empty when the observer turned reasons off. */
+  rationale: string;
+}
+
+/** A suggestion enriched with everything the review dialog needs to render it. */
+export interface ReviewableScriptTagSuggestion extends ModelScriptTagSuggestion {
+  componentTitle: string;
+  /** Full text of the paragraph the span was found in, for context. */
+  paragraphText: string;
+  status: ScriptTagSuggestionStatus;
+}
+
+/** Highlight colors for one component that appears in a run's suggestions. */
+export interface ScriptTagComponentColor {
+  componentId: string;
+  bg: string;
+  fg: string;
+}
+
+/** About the saved run a `suggestScriptTags` response comes from. */
+export interface ScriptTagRunInfo {
+  /** True when this is the saved result of an earlier run, not a new AI call. */
+  reused: boolean;
+  scope: RubricScope;
+  /** The options this run was made with. */
+  options: ScriptAutoTagOptions;
+  createdAt: string | null;
+  createdBy: string;
+  /** How many AI runs this observation has had. */
+  runCount: number;
+  /** Why the observer asked for this run; null on the first run. */
+  reason: string | null;
+}
+
+/** `suggestScriptTags` callable response. */
+export interface SuggestScriptTagsResult {
+  suggestions: ReviewableScriptTagSuggestion[];
+  /** bg/fg for every component that appears in `suggestions`. */
+  componentColors: ScriptTagComponentColor[];
+  /** Suggestions the model returned that were dropped as unmatchable. */
+  skippedCount: number;
+  run: ScriptTagRunInfo;
+}
+
+/** `applyScriptTags` callable response. */
+export interface ApplyScriptTagsResult {
+  appliedCount: number;
+  /** Approved suggestions that no longer matched the script and were dropped. */
+  rejectedCount: number;
+  /** The resulting script, so the open editor can adopt it without a reload. */
+  scriptDoc: TiptapDoc;
 }

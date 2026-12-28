@@ -9,18 +9,10 @@ import {
   isSpecialRole,
   type Role,
   type Staff,
+  type MigrateRolesToSlugsResult,
 } from '@ops/shared';
 
 if (getApps().length === 0) initializeApp();
-
-interface MigrationResult {
-  staffMigrated: number;
-  staffAlreadySlug: number;
-  staffUnmatched: { email: string; rawRole: string }[];
-  observationsMigrated: number;
-  observationsAlreadySlug: number;
-  observationsUnmatched: { observationId: string; rawRole: string }[];
-}
 
 const BATCH_SIZE = 400;
 
@@ -38,7 +30,7 @@ const BATCH_SIZE = 400;
  */
 export const migrateRolesToSlugs = onCall(
   { region: 'us-central1', memory: '512MiB', timeoutSeconds: 540 },
-  async (request) => {
+  async (request): Promise<MigrateRolesToSlugsResult> => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required');
     const userEmail = request.auth.token.email?.toLowerCase();
     if (!userEmail) throw new HttpsError('unauthenticated', 'Token has no email');
@@ -64,7 +56,7 @@ export const migrateRolesToSlugs = onCall(
       [...displayNameToSlug].filter(([, slug]) => !isSpecialRole(slug)),
     );
 
-    const result: MigrationResult = {
+    const result: MigrateRolesToSlugsResult = {
       staffMigrated: 0,
       staffAlreadySlug: 0,
       staffUnmatched: [],

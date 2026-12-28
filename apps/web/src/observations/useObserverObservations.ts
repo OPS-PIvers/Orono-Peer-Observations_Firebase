@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import { limit, where, type QueryConstraint } from 'firebase/firestore';
-import { COLLECTIONS, toDate, type Observation } from '@ops/shared';
+import { COLLECTIONS, toDate, type Observation, type WithId } from '@ops/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { useObservationOversight } from '@/auth/observationOversight';
 import { useEffectiveEmail, useIsViewingAs } from '@/dev/DevModeContext';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { ownDraftGate, withGate } from './ownDraftGate';
 
-type Row = Observation & { id: string };
+type Row = WithId<Observation>;
 
 export interface ObserverObservationsResult {
   data: Row[] | null;

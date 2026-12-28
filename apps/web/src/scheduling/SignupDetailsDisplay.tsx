@@ -1,7 +1,7 @@
 import type { SignupFieldAnswer } from '@ops/shared';
 import { formatLocalDateTime, formatLocalTime, toDate } from './slotTime';
 
-interface SignupDetailsDisplayProps {
+export interface SignupDetailsDisplayProps {
   /** Scheduled start (Firestore Timestamp, Date, or ISO string). */
   scheduledStartAt: unknown;
   /** Scheduled end (Firestore Timestamp, Date, or ISO string). */

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { type DocumentReference, onSnapshot } from 'firebase/firestore';
-import { hydrateFirestoreDoc } from '@ops/shared';
+import { hydrateFirestoreDoc, type WithId } from '@ops/shared';
 import { reportDocRepair } from '@/lib/firestoreDiagnostics';
 
 /**
@@ -14,9 +14,8 @@ import { reportDocRepair } from '@/lib/firestoreDiagnostics';
  * Query cache is used to share the last-known snapshot across mounts so
  * remounts return data synchronously and don't flash `Loading…`.
  */
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
 export function useDocument<T>(ref: DocumentReference | null): {
-  data: (T & { id: string }) | null;
+  data: WithId<T> | null;
   loading: boolean;
   error: Error | null;
 } {
@@ -24,8 +23,8 @@ export function useDocument<T>(ref: DocumentReference | null): {
   const path = ref?.path ?? '';
   const queryKey: QueryKey = ['firestore-doc-ref', path];
 
-  const cached = queryClient.getQueryData<(T & { id: string }) | null>(queryKey);
-  const [data, setData] = useState<(T & { id: string }) | null>(cached ?? null);
+  const cached = queryClient.getQueryData<WithId<T> | null>(queryKey);
+  const [data, setData] = useState<WithId<T> | null>(cached ?? null);
   const [loading, setLoading] = useState(!!ref && cached === undefined);
   const [error, setError] = useState<Error | null>(null);
 
@@ -36,7 +35,7 @@ export function useDocument<T>(ref: DocumentReference | null): {
       setError(null);
       return;
     }
-    const cachedNow = queryClient.getQueryData<(T & { id: string }) | null>(queryKey);
+    const cachedNow = queryClient.getQueryData<WithId<T> | null>(queryKey);
     if (cachedNow !== undefined) {
       setData(cachedNow);
       setLoading(false);

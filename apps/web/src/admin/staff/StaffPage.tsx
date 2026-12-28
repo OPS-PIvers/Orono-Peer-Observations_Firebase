@@ -17,6 +17,7 @@ import {
   type ModuleDoc,
   type Role,
   type Staff,
+  type WithId,
 } from '@ops/shared';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { useFirestoreDoc } from '@/hooks/useFirestoreDoc';
@@ -58,7 +59,7 @@ import {
   type PatchStaff,
 } from './StaffInlineEditors';
 
-type StaffRow = Staff & { id: string };
+type StaffRow = WithId<Staff>;
 
 // Module scope so AdminDataView's memo sees the same function every render.
 const staffRowKey = (r: StaffRow) => r.email;

@@ -33,6 +33,7 @@ import { stepCheck } from './schema/stepCheck.js';
 import { transcriptionJob } from './schema/transcriptionJob.js';
 import { userCalendarTokens } from './schema/userCalendarTokens.js';
 import { workProductQuestion } from './schema/workProductQuestion.js';
+import { type WithId } from './schema/common.js';
 
 /**
  * Firestore read-boundary defaults.
@@ -303,13 +304,12 @@ export function schemaForPath(path: string): AnyObjectSchema | null {
  * apply its defaults to `raw`, and stamp the document id on.
  */
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is the caller's assertion about the document shape, mirroring the Firestore hooks' own generics.
 export function hydrateFirestoreDoc<T>(
   path: string,
   raw: unknown,
   id: string,
   onRepair?: RepairReporter,
-): T & { id: string } {
+): WithId<T> {
   // `path` is a collection path when the caller is iterating a snapshot and
   // already a document path when it is watching one document.
   const isDocPath = path.split('/').filter(Boolean).length % 2 === 0;
@@ -322,5 +322,5 @@ export function hydrateFirestoreDoc<T>(
         onRepair(`${docPath} · ${field}`, kind);
       }),
   );
-  return { ...filled, id } as T & { id: string };
+  return { ...filled, id } as WithId<T>;
 }

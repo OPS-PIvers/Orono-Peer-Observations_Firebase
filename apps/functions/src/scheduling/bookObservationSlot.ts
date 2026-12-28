@@ -22,6 +22,7 @@ import {
   type Staff,
   type WindowInvitee,
   displayYear,
+  type BookObservationSlotResult,
 } from '@ops/shared';
 import { sendTemplatedEmail } from '../lib/emailUtils.js';
 import {
@@ -232,7 +233,7 @@ export const bookObservationSlot = onCall(
     timeoutSeconds: 120,
     secrets: [GOOGLE_OAUTH_CLIENT_SECRET],
   },
-  async (request) => {
+  async (request): Promise<BookObservationSlotResult> => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required');
     const userEmail = request.auth.token.email?.toLowerCase();
     if (!userEmail) throw new HttpsError('unauthenticated', 'Token has no email');

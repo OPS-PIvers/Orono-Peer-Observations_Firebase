@@ -36,6 +36,10 @@ import {
   type WorkProductQuestion,
   roleYearMappingDocId,
   displayYear,
+  type ObservationPdfResult,
+  componentColorFor,
+  type WithId,
+  type QuestionPhase,
 } from '@ops/shared';
 import { useDevMode } from '@/dev/DevModeContext';
 import { assertWritable } from '@/dev/viewAsGuard';
@@ -92,24 +96,21 @@ import {
   appendTranscriptSummaryToScriptDoc,
   appendTranscriptToScriptDoc,
 } from './insert-transcript';
-import { colorFor } from './component-colors';
 import type { SendToScriptComponent } from './SendToScript';
 import { SaveStatusIndicator, StatusBadge } from './GlobalToolsBar';
-import { computeUnscoredComponents, type ActiveComponent } from './unscoredComponents';
+import {
+  computeUnscoredComponents,
+  type ActiveComponent,
+  type ComponentEntries,
+} from './unscoredComponents';
 import {
   createForcedSignOutFlushCallback,
   hasPendingEditorWork,
-  type EditorSavingState,
+  type SaveState,
   type PendingEditorWorkRefs,
 } from './pendingEditorWork';
 
 const EMPTY_QUESTIONS: readonly WorkProductQuestion[] = [];
-
-interface FinalizeResponse {
-  pdfDriveFileId: string;
-  driveFolderId: string;
-  pdfWebViewLink: string;
-}
 
 // The SDK gives up after 70s by default; this function may run for 300s
 // (renderer cold start + Drive), and a client-side timeout would show
@@ -118,7 +119,7 @@ const LONG_CALLABLE_TIMEOUT_MS = 310_000;
 
 const finalizeObservationFn = httpsCallable<
   { observationId: string; deleteAudio: boolean },
-  FinalizeResponse
+  ObservationPdfResult
 >(functions, 'finalizeObservation', { timeout: LONG_CALLABLE_TIMEOUT_MS });
 
 const reopenObservationFn = httpsCallable<ReopenObservationInput, { ok: boolean }>(
@@ -128,7 +129,7 @@ const reopenObservationFn = httpsCallable<ReopenObservationInput, { ok: boolean 
 
 // Same response shape as finalizeObservation — both hand back the fresh PDF's
 // Drive identifiers so the UI can link straight to it.
-const regenerateObservationPdfFn = httpsCallable<{ observationId: string }, FinalizeResponse>(
+const regenerateObservationPdfFn = httpsCallable<{ observationId: string }, ObservationPdfResult>(
   functions,
   'regenerateObservationPdf',
   { timeout: LONG_CALLABLE_TIMEOUT_MS },
@@ -143,8 +144,7 @@ const AUTOSAVE_RETRY_BASE_MS = 2000;
 const AUTOSAVE_RETRY_MAX_MS = 30000;
 const AUTOSAVE_MAX_AUTO_RETRIES = 5;
 
-type ComponentEntries = Record<string, ObservationComponentEntry>;
-type ComponentNotes = Record<string, TiptapDoc>;
+type ComponentNotes = Observation['componentNotes'];
 interface EditorDraft {
   observationData: ComponentEntries;
   componentNotes: ComponentNotes;
@@ -182,7 +182,7 @@ function draftFieldsForSave(
 }
 
 /** `#planning` / `#reflection` in the URL opens that panel on arrival. */
-function panelFromHash(hash: string): 'pre' | 'post' | null {
+function panelFromHash(hash: string): QuestionPhase | null {
   if (hash === '#planning') return 'pre';
   if (hash === '#reflection') return 'post';
   return null;
@@ -319,7 +319,7 @@ export function ObservationEditorPage() {
   // on debounce. Both fields share the same autosave cycle so we don't
   // have two timers racing against each other.
   const [draft, setDraft] = useState<EditorDraft>(emptyDraft);
-  const [savingState, setSavingState] = useState<EditorSavingState>('idle');
+  const [savingState, setSavingState] = useState<SaveState>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
   const draftRef = useRef<EditorDraft>(emptyDraft);
   // Draft fields edited since the last save started, and fields whose save
@@ -360,7 +360,7 @@ export function ObservationEditorPage() {
   const [audioBusy, setAudioBusy] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
-  const [justFinalized, setJustFinalized] = useState<FinalizeResponse | null>(null);
+  const [justFinalized, setJustFinalized] = useState<ObservationPdfResult | null>(null);
 
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reopening, setReopening] = useState(false);
@@ -376,7 +376,7 @@ export function ObservationEditorPage() {
   const [regenerateOpen, setRegenerateOpen] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [regenerateError, setRegenerateError] = useState<string | null>(null);
-  const [justRegenerated, setJustRegenerated] = useState<FinalizeResponse | null>(null);
+  const [justRegenerated, setJustRegenerated] = useState<ObservationPdfResult | null>(null);
 
   // Sticky chrome ref — `EditorChrome` consumes it via `usePublishChromeHeight`
   // so `DomainSection.tsx`'s `top-[var(--page-chrome-h)]` resolves correctly.
@@ -389,7 +389,7 @@ export function ObservationEditorPage() {
   // param, so a route change to a new observation can't briefly hydrate
   // with the previous observation's data while useFirestoreDoc is still
   // resubscribing. See issue #3.
-  const hydrateFrom = useCallback((src: Observation & { id: string }) => {
+  const hydrateFrom = useCallback((src: WithId<Observation>) => {
     const next: EditorDraft = {
       observationData: src.observationData,
       componentNotes: src.componentNotes,
@@ -644,7 +644,7 @@ export function ObservationEditorPage() {
   const [captureRequest, setCaptureRequest] = useState<EvidenceCaptureRequest | null>(null);
   const [drawerOpenSignal, setDrawerOpenSignal] = useState(0);
   const captureEvidence = useCallback(
-    (text: string, phase: 'pre' | 'post', questionText: string) => {
+    (text: string, phase: QuestionPhase, questionText: string) => {
       if (!canEdit) return;
       setCaptureRequest({
         id: Date.now(),
@@ -662,7 +662,7 @@ export function ObservationEditorPage() {
     const { pre, post } = splitQuestionsByPhase(setQuestions);
     const observationDate = toJsDate(observation.observationDate) ?? null;
     const now = new Date();
-    const editabilityFor = (phase: 'pre' | 'post') =>
+    const editabilityFor = (phase: QuestionPhase) =>
       answerEditability({
         phase,
         status: observation.status,
@@ -902,7 +902,7 @@ export function ObservationEditorPage() {
       activeComponents.map(({ component }) => ({
         id: component.id,
         title: component.title,
-        ...colorFor(component),
+        ...componentColorFor(component),
       })),
     [activeComponents],
   );
@@ -1508,7 +1508,7 @@ function sharedEntries(
 
 interface EditorToolbarProps {
   chromeRef: React.RefObject<HTMLDivElement | null>;
-  observation: Observation & { id: string };
+  observation: WithId<Observation>;
   canEdit: boolean;
   /** Owner or co-observer: may record and manage audio. */
   canEditAudio: boolean;
@@ -2118,7 +2118,7 @@ function FinalizedBanner({
   result,
   observedEmail,
 }: {
-  result: FinalizeResponse;
+  result: ObservationPdfResult;
   observedEmail: string;
 }) {
   return (
@@ -2137,7 +2137,7 @@ function FinalizedBanner({
   );
 }
 
-function RegeneratedBanner({ result }: { result: FinalizeResponse }) {
+function RegeneratedBanner({ result }: { result: ObservationPdfResult }) {
   return (
     <PdfResultBanner
       icon={<RefreshCw className="text-primary mt-0.5 h-5 w-5 flex-shrink-0" />}

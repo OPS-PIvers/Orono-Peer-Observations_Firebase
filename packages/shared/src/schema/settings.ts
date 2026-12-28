@@ -254,6 +254,10 @@ export type BookingMode = (typeof BOOKING_MODES)[number];
 export const GCAL_CONFLICT_POLICIES = ['ignore', 'warn', 'block'] as const;
 export type GcalConflictPolicy = (typeof GCAL_CONFLICT_POLICIES)[number];
 
+/** Whether Google sends its own native calendar invites for a booking. */
+export const gcalSendUpdates = z.enum(['none', 'all']);
+export type GcalSendUpdates = z.infer<typeof gcalSendUpdates>;
+
 export const schedulingSettings = z.object({
   /** Minutes the PE needs between observations (travel between buildings). */
   travelBufferMinutes: z.number().int().min(0).max(240).default(15),
@@ -269,7 +273,7 @@ export const schedulingSettings = z.object({
   defaultEarliestMinute: z.number().int().min(0).max(1439).default(0),
   defaultLatestMinute: z.number().int().min(0).max(1439).default(1439),
   /** Whether Google should send its own native calendar invites. */
-  gcalSendUpdates: z.enum(['none', 'all']).default('none'),
+  gcalSendUpdates: gcalSendUpdates.default('none'),
   /** Block booking until the staff member connects Google Calendar. */
   requireCalendarConnect: z.boolean().default(false),
   /** How real-calendar (freebusy) conflicts on the evaluator's Google
