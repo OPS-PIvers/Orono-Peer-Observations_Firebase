@@ -1,4 +1,4 @@
-import { OPS_BRAND } from '@ops/shared';
+import { OPS_BRAND, type Branding } from '@ops/shared';
 
 /**
  * Pre-auth branding cache reader.
@@ -11,12 +11,8 @@ import { OPS_BRAND } from '@ops/shared';
 
 export const BRANDING_CACHE_KEY = 'ops-branding-cache';
 
-export interface BrandingCache {
-  appName: string;
-  primaryColor: string;
-  logoUrl: string | null;
-  iconUrl: string | null;
-}
+/** The cached copy of appSettings.branding. */
+export type BrandingCache = Branding;
 
 export function isBrandingCache(value: unknown): value is BrandingCache {
   if (typeof value !== 'object' || value === null) return false;

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, ListChecks, MoreVertical, Plus, Power, PowerOff } from 'lucide-react';
 import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { COLLECTIONS, PILL_COLORS, type Building, type PillColorName } from '@ops/shared';
+import { COLLECTIONS, PILL_COLORS, type Building, type WithId } from '@ops/shared';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { db } from '@/lib/firebase';
 import { Badge } from '@/components/ui/badge';
@@ -50,7 +50,7 @@ function slugify(s: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-type BuildingRow = Building & { id: string };
+type BuildingRow = WithId<Building>;
 
 export function BuildingsPage() {
   const {
@@ -269,15 +269,10 @@ interface BuildingDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: 'create' | 'edit';
-  existing: (Building & { id: string }) | null;
+  existing: WithId<Building> | null;
 }
 
-interface BuildingFormState {
-  displayName: string;
-  buildingId: string;
-  color: PillColorName | undefined;
-  isActive: boolean;
-}
+type BuildingFormState = Pick<Building, 'displayName' | 'buildingId' | 'color' | 'isActive'>;
 
 const empty: BuildingFormState = {
   displayName: '',

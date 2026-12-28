@@ -1,11 +1,6 @@
-import { CLAIMS_EMAIL_CLAIM, isAdminRole, isSpecialRole } from '@ops/shared';
+import { CLAIMS_EMAIL_CLAIM, isAdminRole, isSpecialRole, type StaffClaims } from '@ops/shared';
 
-/** The custom claims every rule and callable reads. */
-export interface StaffClaims {
-  role: string | null;
-  hasSpecialAccess: boolean;
-  isAdmin: boolean;
-}
+export type { StaffClaims };
 
 /**
  * Claims for a raw /staff doc (or null when there is none). An archived

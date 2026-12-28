@@ -9,6 +9,7 @@ import {
   type ObservationPreference,
   type ObservationSlot,
   type ObservationWindow,
+  type AssignObservationFromPreferenceResult,
 } from '@ops/shared';
 import { PageHeader } from '@/components/PageHeader';
 import { Skeleton } from '@/components/Skeleton';
@@ -29,14 +30,10 @@ import type { PreferenceDoc, SlotDoc } from './autoAssignPreferences';
 import { formatLocalDateTime, formatLocalTime, formatYMD } from './slotTime';
 import { assertWritable } from '@/dev/viewAsGuard';
 
-interface AssignResult {
-  observationId: string;
-}
-
-const assignFromPreferenceFn = httpsCallable<AssignObservationFromPreferenceInput, AssignResult>(
-  functions,
-  'assignObservationFromPreference',
-);
+const assignFromPreferenceFn = httpsCallable<
+  AssignObservationFromPreferenceInput,
+  AssignObservationFromPreferenceResult
+>(functions, 'assignObservationFromPreference');
 
 type PrefDoc = PreferenceDoc;
 

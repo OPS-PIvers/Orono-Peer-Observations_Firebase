@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { type DocumentData, doc, onSnapshot } from 'firebase/firestore';
-import { hydrateFirestoreDoc } from '@ops/shared';
+import { hydrateFirestoreDoc, type WithId } from '@ops/shared';
 import { db } from '@/lib/firebase';
 import { reportDocRepair } from '@/lib/firestoreDiagnostics';
 
 export interface UseFirestoreDocResult<T> {
-  data: (T & { id: string }) | null;
+  data: WithId<T> | null;
   loading: boolean;
   error: Error | null;
 }
@@ -41,13 +41,11 @@ export function useFirestoreDoc<T = DocumentData>(
   const queryClient = useQueryClient();
   const queryKey: QueryKey = ['firestore-doc', docPath];
 
-  const cached = useCache
-    ? queryClient.getQueryData<(T & { id: string }) | null>(queryKey)
-    : undefined;
+  const cached = useCache ? queryClient.getQueryData<WithId<T> | null>(queryKey) : undefined;
   // Empty path is the "no doc yet" sentinel — callers gate on `loading`
   // until they have a real path. Match the legacy hook by starting in
   // `loading: true` for empty path.
-  const [data, setData] = useState<(T & { id: string }) | null>(cached ?? null);
+  const [data, setData] = useState<WithId<T> | null>(cached ?? null);
   const [loading, setLoading] = useState(!docPath || cached === undefined);
   const [error, setError] = useState<Error | null>(null);
 
@@ -58,9 +56,7 @@ export function useFirestoreDoc<T = DocumentData>(
       setError(null);
       return;
     }
-    const cachedNow = useCache
-      ? queryClient.getQueryData<(T & { id: string }) | null>(queryKey)
-      : undefined;
+    const cachedNow = useCache ? queryClient.getQueryData<WithId<T> | null>(queryKey) : undefined;
     if (cachedNow !== undefined) {
       setData(cachedNow);
       setLoading(false);

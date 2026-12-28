@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, ListChecks, MoreVertical, Plus, Power, PowerOff } from 'lucide-react';
 import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { COLLECTIONS, PILL_COLORS, type PillColorName, type Role } from '@ops/shared';
+import { COLLECTIONS, PILL_COLORS, type Role, type WithId } from '@ops/shared';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { db } from '@/lib/firebase';
 import { Badge } from '@/components/ui/badge';
@@ -49,7 +49,7 @@ function slugify(s: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-type RoleRow = Role & { id: string };
+type RoleRow = WithId<Role>;
 
 export function RolesPage() {
   const { data: roles, loading, error } = useFirestoreCollection<Role>(COLLECTIONS.roles);
@@ -275,17 +275,13 @@ interface RoleDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: 'create' | 'edit';
-  existing: (Role & { id: string }) | null;
+  existing: WithId<Role> | null;
 }
 
-interface RoleFormState {
-  displayName: string;
-  roleId: string;
-  rubricId: string;
-  isSpecialAccess: boolean;
-  isActive: boolean;
-  color: PillColorName | undefined;
-}
+type RoleFormState = Pick<
+  Role,
+  'displayName' | 'roleId' | 'rubricId' | 'isSpecialAccess' | 'isActive' | 'color'
+>;
 
 const empty: RoleFormState = {
   displayName: '',

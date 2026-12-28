@@ -2,7 +2,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { onCall } from '../lib/callable.js';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { FieldPath, getFirestore, type Firestore } from 'firebase-admin/firestore';
-import { COLLECTIONS, type EmailTemplate } from '@ops/shared';
+import { COLLECTIONS, type EmailTemplate, type SendBulkManualEmailResult } from '@ops/shared';
 import { callerMeetsAccessLevel } from '../lib/callerAccess.js';
 import { sendEmail, substituteVariables } from '../lib/emailUtils.js';
 import { RATE_LIMIT_KEYS, checkRateLimit, loadRateLimits } from '../lib/rateLimit.js';
@@ -45,15 +45,6 @@ const MAX_REJECTED_IN_ERROR = 5;
 interface SendBulkManualEmailRequest {
   templateId?: string;
   toEmails?: string[];
-}
-
-export interface SendBulkManualEmailResult {
-  /** Deduplicated, valid recipients the request targeted. */
-  requested: number;
-  /** Recipients an email was actually queued for. */
-  sent: number;
-  /** Recipients dropped because they opted out of manual messages. */
-  suppressed: string[];
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -314,7 +305,7 @@ export async function authorizeBroadcast(args: {
  */
 export const sendBulkManualEmail = onCall(
   { region: 'us-central1', memory: '256MiB', timeoutSeconds: 300 },
-  async (request) => {
+  async (request): Promise<SendBulkManualEmailResult> => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required');
     const callerEmail = request.auth.token.email?.toLowerCase();
     if (!callerEmail) throw new HttpsError('unauthenticated', 'Token has no email');

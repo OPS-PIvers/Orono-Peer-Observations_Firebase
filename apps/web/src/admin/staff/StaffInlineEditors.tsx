@@ -7,6 +7,7 @@ import {
   type StaffYear,
   effectiveModuleIdsFor,
   staffMatchesAutoEnable,
+  type WithId,
 } from '@ops/shared';
 import { PillSelect, PillMultiSelect, type PillOption } from '@/admin/_shared/PillEditor';
 import {
@@ -28,7 +29,7 @@ import {
   staffCycleStatus,
 } from './staffCycle';
 
-type StaffRow = Staff & { id: string };
+type StaffRow = WithId<Staff>;
 
 /** Auto-save callback: merge a partial patch into a staff doc. */
 export type PatchStaff = (email: string, patch: Partial<Staff>) => void;

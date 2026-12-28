@@ -3,15 +3,14 @@ import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import {
   COLLECTIONS,
   OBSERVATION_SUBCOLLECTIONS,
+  RERUN_REASON_MAX_LENGTH,
+  RERUN_REASON_MIN_LENGTH,
   isObservationDocId,
-  type AutoTagConfidence,
-  type ScriptAutoTagOptions,
+  type ReviewableScriptTagSuggestion,
+  type ScriptTagRunInfo,
+  type SuggestScriptTagsResult,
 } from '@ops/shared';
-import {
-  filterVerbatimSuggestions,
-  type ScriptTagSuggestion,
-  type TagScope,
-} from './scriptTagging.js';
+import { filterVerbatimSuggestions, type ScriptTagSuggestion } from './scriptTagging.js';
 
 /**
  * The saved result of the last auto-tag run on an observation, so a second
@@ -25,12 +24,7 @@ import {
  */
 export const LATEST_RUN_DOC_ID = 'latest';
 
-/**
- * A re-run must say what changed. Short enough not to be a chore, long enough
- * that "x" or "again" doesn't pass.
- */
-export const RERUN_REASON_MIN_LENGTH = 10;
-export const RERUN_REASON_MAX_LENGTH = 1000;
+export { RERUN_REASON_MAX_LENGTH, RERUN_REASON_MIN_LENGTH };
 
 /**
  * How long an in-flight claim blocks another run. Longer than the callable's
@@ -38,42 +32,11 @@ export const RERUN_REASON_MAX_LENGTH = 1000;
  */
 export const RUN_CLAIM_TTL_MS = 150_000;
 
-/**
- * Where each suggestion stands after the observer's last Apply:
- * - `pending`   never decided (the run was reviewed and cancelled, or not yet reviewed)
- * - `applied`   written to the script
- * - `dismissed` the observer unchecked it and applied the rest
- * - `stale`     approved, but the script had changed so it no longer matched
- */
-export type SuggestionStatus = 'pending' | 'applied' | 'dismissed' | 'stale';
-
-/** What the model returns for one tag, before the verbatim check. */
-export interface ModelScriptTagSuggestion extends ScriptTagSuggestion {
-  /** Null when the admin turned confidence off. */
-  confidence: AutoTagConfidence | null;
-  /** One line on what the model saw; empty when the observer turned reasons off. */
-  rationale: string;
-}
-
-export interface StoredScriptTagSuggestion extends ModelScriptTagSuggestion {
-  componentTitle: string;
-  paragraphText: string;
-  status: SuggestionStatus;
-}
-
-export interface StoredScriptTagRun {
-  scope: TagScope;
-  options: ScriptAutoTagOptions;
-  suggestions: StoredScriptTagSuggestion[];
-  componentColors: { componentId: string; bg: string; fg: string }[];
-  skippedCount: number;
+/** The saved run: the `suggestScriptTags` response plus server-only fields. */
+export interface StoredScriptTagRun
+  extends Omit<SuggestScriptTagsResult, 'run'>, Omit<ScriptTagRunInfo, 'reused' | 'createdAt'> {
   createdAt: Date;
-  createdBy: string;
   modelId: string;
-  /** How many AI runs this observation has had. */
-  runCount: number;
-  /** Why the observer asked for this run; null on the first run. */
-  reason: string | null;
   /** Set while a run is in flight, cleared when it finishes or fails. */
   inFlight?: { by: string; startedAtMs: number } | null;
 }
@@ -137,10 +100,10 @@ function suggestionKey(s: ScriptTagSuggestion): string {
  * decided on an earlier Apply keeps its status unless it was resubmitted.
  */
 export function recordDecisions(
-  stored: readonly StoredScriptTagSuggestion[],
+  stored: readonly ReviewableScriptTagSuggestion[],
   accepted: readonly ScriptTagSuggestion[],
   rejected: readonly ScriptTagSuggestion[],
-): StoredScriptTagSuggestion[] {
+): ReviewableScriptTagSuggestion[] {
   const acceptedKeys = new Set(accepted.map(suggestionKey));
   const rejectedKeys = new Set(rejected.map(suggestionKey));
   return stored.map((s) => {
@@ -158,10 +121,10 @@ export function recordDecisions(
  * observer has since edited away. Applied ones keep their status.
  */
 export function markStaleSuggestions(
-  stored: readonly StoredScriptTagSuggestion[],
+  stored: readonly ReviewableScriptTagSuggestion[],
   paragraphs: readonly string[],
   validComponentIds: ReadonlySet<string>,
-): StoredScriptTagSuggestion[] {
+): ReviewableScriptTagSuggestion[] {
   const { rejected } = filterVerbatimSuggestions(stored, paragraphs, validComponentIds);
   const rejectedKeys = new Set(rejected.map(suggestionKey));
   return stored.map((s) =>
@@ -175,9 +138,9 @@ export function markStaleSuggestions(
  */
 export function rerunPromptContext(
   reason: string,
-  previous: readonly StoredScriptTagSuggestion[],
+  previous: readonly ReviewableScriptTagSuggestion[],
 ): string {
-  const describe = (s: StoredScriptTagSuggestion) => ({
+  const describe = (s: ReviewableScriptTagSuggestion) => ({
     paragraphIndex: s.paragraphIndex,
     text: s.text,
     componentId: s.componentId,

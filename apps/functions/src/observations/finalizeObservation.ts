@@ -16,6 +16,8 @@ import {
   type RoleYearMapping,
   type Rubric,
   isObservationDocId,
+  type ObservationPdfResult,
+  type WithId,
 } from '@ops/shared';
 import {
   DRIVE_SECRETS,
@@ -120,7 +122,7 @@ export const finalizeObservation = onCall(
     timeoutSeconds: 300,
     maxInstances: 10,
   },
-  async (request) => {
+  async (request): Promise<ObservationPdfResult> => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required');
     const userEmail = request.auth.token.email?.toLowerCase();
     if (!userEmail) throw new HttpsError('unauthenticated', 'Token has no email');
@@ -136,7 +138,7 @@ export const finalizeObservation = onCall(
     if (!obsSnap.exists) {
       throw new HttpsError('not-found', 'Observation not found');
     }
-    const obs = { id: obsSnap.id, ...obsSnap.data() } as unknown as Observation & { id: string };
+    const obs = { id: obsSnap.id, ...obsSnap.data() } as unknown as WithId<Observation>;
 
     const callerRole = request.auth.token['role'] as string | undefined;
     // Owner or oversight only: a co-observer edits the draft but the owner

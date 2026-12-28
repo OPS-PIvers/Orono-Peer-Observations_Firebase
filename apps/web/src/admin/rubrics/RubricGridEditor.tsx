@@ -6,8 +6,8 @@ import {
   type Rubric,
   type RubricComponent,
   type RubricDomain,
+  componentColorFor,
 } from '@ops/shared';
-import { colorFor } from '@/observations/component-colors';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -26,7 +26,7 @@ const DOMAIN_ACCENTS: Record<string, string> = {
   '4': 'border-l-ops-red-light',
 };
 
-interface DraftRubric extends Rubric {
+export interface DraftRubric extends Rubric {
   domains: RubricDomain[];
 }
 
@@ -356,7 +356,7 @@ function ComponentRow({
 /**
  * Per-component color swatches. The script editor's tag mark and side-panel
  * buttons read this so each component has a distinct highlight color. When
- * `component.color` is unset, `colorFor()` returns a deterministic fallback
+ * `component.color` is unset, `componentColorFor()` returns a deterministic fallback
  * derived from the component id; the live preview chip below the inputs
  * shows whatever color the script editor will actually use.
  */
@@ -369,7 +369,7 @@ function ColorSwatchRow({
   onChange: (color: ComponentColor) => void;
   onReset: () => void;
 }) {
-  const resolved = colorFor(component);
+  const resolved = componentColorFor(component);
   const explicit = component.color;
   return (
     <div className="flex items-center gap-2">

@@ -1,12 +1,4 @@
-import type { TiptapDoc, TranscriptSummary } from '@ops/shared';
-
-interface MaybeNode {
-  type?: string;
-  text?: string;
-  attrs?: Record<string, unknown>;
-  marks?: unknown[];
-  content?: unknown[];
-}
+import type { TiptapDoc, TranscriptSummary, LooseTiptapNode } from '@ops/shared';
 
 /**
  * True when the doc is missing or contains no actual text — e.g. Tiptap's
@@ -17,14 +9,14 @@ interface MaybeNode {
 export function isScriptDocEmpty(scriptDoc: TiptapDoc | undefined): boolean {
   if (!scriptDoc) return true;
   let hasText = false;
-  function visit(node: MaybeNode | null | undefined): void {
+  function visit(node: LooseTiptapNode | null | undefined): void {
     if (!node || typeof node !== 'object' || hasText) return;
     if (node.type === 'text' && typeof node.text === 'string' && node.text.trim().length > 0) {
       hasText = true;
       return;
     }
     if (Array.isArray(node.content)) {
-      for (const child of node.content) visit(child as MaybeNode);
+      for (const child of node.content) visit(child as LooseTiptapNode);
     }
   }
   visit(scriptDoc);
@@ -52,7 +44,7 @@ export function appendTranscriptToScriptDoc(
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
 
-  const inserted: MaybeNode[] = [
+  const inserted: LooseTiptapNode[] = [
     {
       type: 'heading',
       // Level 3 matches ScriptEditor's StarterKit config (heading levels 2–3).
@@ -87,16 +79,21 @@ export function appendTranscriptSummaryToScriptDoc(
   label: string,
 ): TiptapDoc {
   const colors = new Map(summary.components.map((c) => [c.componentId, c]));
-  const text = (value: string, marks?: unknown[]): MaybeNode =>
+  const text = (value: string, marks?: LooseTiptapNode['marks']): LooseTiptapNode =>
     marks ? { type: 'text', text: value, marks } : { type: 'text', text: value };
   const bold = (value: string) => text(value, [{ type: 'bold' }]);
-  const paragraph = (...content: MaybeNode[]): MaybeNode => ({ type: 'paragraph', content });
-  const listItem = (...content: MaybeNode[]): MaybeNode => ({
+  const paragraph = (...content: LooseTiptapNode[]): LooseTiptapNode => ({
+    type: 'paragraph',
+    content,
+  });
+  const listItem = (...content: LooseTiptapNode[]): LooseTiptapNode => ({
     type: 'listItem',
     content: [paragraph(...content)],
   });
 
-  const inserted: MaybeNode[] = [{ type: 'heading', attrs: { level: 3 }, content: [text(label)] }];
+  const inserted: LooseTiptapNode[] = [
+    { type: 'heading', attrs: { level: 3 }, content: [text(label)] },
+  ];
   if (summary.focus) inserted.push(paragraph(bold('Focus. '), text(summary.focus)));
   if (summary.summary) inserted.push(paragraph(bold('Summary. '), text(summary.summary)));
 
@@ -104,7 +101,7 @@ export function appendTranscriptSummaryToScriptDoc(
     const title = section.componentId
       ? `${section.componentId} ${section.heading}`.trim()
       : section.heading;
-    const head: MaybeNode[] = [];
+    const head: LooseTiptapNode[] = [];
     if (title) head.push(bold(section.noticed ? `${title}. ` : title));
     if (section.noticed) head.push(text(section.noticed));
     if (head.length > 0) inserted.push(paragraph(...head));

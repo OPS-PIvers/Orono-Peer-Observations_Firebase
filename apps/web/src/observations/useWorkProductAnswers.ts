@@ -4,9 +4,11 @@ import {
   type Observation,
   type TiptapDoc,
   type WorkProductAnswer,
-  type WorkProductQuestion,
+  type QuestionText,
+  type WithId,
 } from '@ops/shared';
 import { useHydratedDraft } from '@/hooks/useHydratedDraft';
+import type { SaveState } from './pendingEditorWork';
 import { registerForcedSignOutFlush } from '@/auth/forcedSignOutFlush';
 import { EMPTY_ANSWER_DOC, answerToTiptapDoc } from '@/observations/workProductAnswerDoc';
 import {
@@ -18,8 +20,6 @@ import { saveTeacherResponse } from '@/observations/saveTeacherResponse';
 
 const SAVE_DEBOUNCE_MS = 500;
 
-export type AnswerSaveState = 'idle' | 'saving' | 'saved' | 'error';
-
 export interface WorkProductAnswersState {
   /** Current answer document per questionId — local draft for the answerer,
    *  the live Firestore value for everyone else. */
@@ -27,7 +27,7 @@ export interface WorkProductAnswersState {
   /** Raw stored answers by questionId (for `updatedAt`). Always live. */
   stored: Map<string, WorkProductAnswer>;
   setAnswer: (questionId: string, value: TiptapDoc) => void;
-  saveState: AnswerSaveState;
+  saveState: SaveState;
   saveError: string | null;
   retry: () => void;
 }
@@ -48,15 +48,15 @@ export interface WorkProductAnswersState {
  * The write replaces the whole array (rules cannot diff array entries), so
  * this must be the only live surface editing a given observation's answers.
  */
-const NO_QUESTIONS: readonly Pick<WorkProductQuestion, 'questionId' | 'text' | 'phase'>[] = [];
+const NO_QUESTIONS: readonly QuestionText[] = [];
 
 export function useWorkProductAnswers(
-  observation: (Observation & { id: string }) | null | undefined,
+  observation: WithId<Observation> | null | undefined,
   canAnswer: boolean,
   /** The observation's live questions: each saved answer keeps its
    *  question's text and phase, so later question edits never change or
    *  orphan it. */
-  questions: readonly Pick<WorkProductQuestion, 'questionId' | 'text' | 'phase'>[] = NO_QUESTIONS,
+  questions: readonly QuestionText[] = NO_QUESTIONS,
 ): WorkProductAnswersState {
   const questionsRef = useRef(questions);
   useEffect(() => {
@@ -81,7 +81,7 @@ export function useWorkProductAnswers(
 
   const [localDocs, setLocalDocs] = useState<Record<string, TiptapDoc>>({});
   const localRef = useRef(localDocs);
-  const [saveState, setSaveState] = useState<AnswerSaveState>('idle');
+  const [saveState, setSaveState] = useState<SaveState>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
@@ -250,7 +250,7 @@ export function useWorkProductAnswers(
 
 /** An observation's answers by question, as stored. Callers lay the
  *  teacher's own recent saves over it with withSavedAnswers. */
-function answersOf(observation: Observation & { id: string }): Map<string, WorkProductAnswer> {
+function answersOf(observation: WithId<Observation>): Map<string, WorkProductAnswer> {
   const map = new Map<string, WorkProductAnswer>();
   for (const a of observation.workProductAnswers ?? []) map.set(a.questionId, a);
   return map;

@@ -26,6 +26,7 @@ import {
   isAdminRole,
   isSpecialRole,
   type AppSettings,
+  type StaffClaims,
 } from '@ops/shared';
 import { auth, functions } from '@/lib/firebase';
 import { useFirestoreDoc } from '@/hooks/useFirestoreDoc';
@@ -41,37 +42,27 @@ import {
   formatRemaining,
 } from './sessionTimeout';
 
-const syncMyClaimsFn = httpsCallable<
-  Record<string, never>,
-  { role: string | null; hasSpecialAccess: boolean; isAdmin: boolean }
->(functions, 'syncMyClaims');
+const syncMyClaimsFn = httpsCallable<Record<string, never>, StaffClaims>(functions, 'syncMyClaims');
 
 const SETTINGS_PATH = `${COLLECTIONS.appSettings}/${APP_SETTINGS_DOC_ID}`;
 const HOURS_TO_MS = 60 * 60 * 1000;
 
-export interface AuthClaims {
-  role: string | null;
-  hasSpecialAccess: boolean;
-  /** True for Administrator/Full Access roles and any staff with hasAdminAccess flag. */
-  isAdmin: boolean;
-}
-
 export interface AuthState {
   status: 'loading' | 'signed-out' | 'signed-in';
   user: User | null;
-  claims: AuthClaims;
+  claims: StaffClaims;
   signOut: () => Promise<void>;
   /** Force a token refresh (after admin role change). */
   refreshClaims: () => Promise<void>;
 }
 
-const defaultClaims: AuthClaims = { role: null, hasSpecialAccess: false, isAdmin: false };
+const defaultClaims: StaffClaims = { role: null, hasSpecialAccess: false, isAdmin: false };
 
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [claims, setClaims] = useState<AuthClaims>(defaultClaims);
+  const [claims, setClaims] = useState<StaffClaims>(defaultClaims);
   const [status, setStatus] = useState<AuthState['status']>('loading');
   /** UID we've already synced claims for this session, to avoid spamming
    *  the callable on every token refresh. */

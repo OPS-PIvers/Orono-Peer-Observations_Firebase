@@ -11,6 +11,7 @@ import {
   type ObservationStatus,
   type Role,
   displayYear,
+  type WithId,
 } from '@ops/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { useEffectiveClaims, useEffectiveEmail, useIsViewingAs } from '@/dev/DevModeContext';
@@ -39,7 +40,7 @@ import {
 } from '@/components/ui/table';
 
 type StatusFilter = ObservationStatus | 'all';
-type ObservationRow = Observation & { id: string };
+type ObservationRow = WithId<Observation>;
 
 // This collection accumulates every observation district-wide, forever —
 // bound the live query with a page size and grow it via "Load more" rather

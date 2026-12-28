@@ -7,14 +7,11 @@ import {
   staffMatchesAudience,
   type AudienceContext,
   type CycleStatus,
-  type DashboardQuickMaterial,
-  type DashboardSectionsConfig,
-  type DashboardStep,
   type Staff,
-  type StaffYear,
   displayYear,
 } from '@ops/shared';
 import { DashboardView, type ModuleChip } from '@/dashboard/DashboardView';
+import type { DashboardDraft } from './useDashboardDraft';
 import { Eye, UserCog } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -64,22 +61,14 @@ import {
  * Read-only: no Acknowledge action, no outbound links.
  */
 
-export interface DashboardPreviewProps {
-  sections: DashboardSectionsConfig;
-  steps: DashboardStep[];
-  quickMaterials: DashboardQuickMaterial[];
-  cycleCloseLabel: string;
+export interface DashboardPreviewProps extends DashboardDraft {
   audienceOptions?: AudienceOptions | undefined;
 }
 
 /** The five things "Preview as" can change on the sample staff member. */
-export interface PreviewPersona {
-  year: StaffYear;
+export type PreviewPersona = Pick<Staff, 'year' | 'role' | 'buildings' | 'modules'> & {
   cycleStatus: CycleStatus;
-  role: string;
-  buildings: string[];
-  modules: string[];
-}
+};
 
 export const DEFAULT_PERSONA: PreviewPersona = {
   year: SAMPLE_STAFF.year,

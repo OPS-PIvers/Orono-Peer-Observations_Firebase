@@ -8,10 +8,12 @@ import {
   toDate as sharedToDate,
   workProductAnswerHasText,
   type AppSettings,
-  type Branding,
   type DriveFileRef,
   type Observation,
   type WorkProductQuestion,
+  type PdfRenderPayload,
+  type QuestionText,
+  type WithId,
 } from '@ops/shared';
 
 /**
@@ -20,10 +22,8 @@ import {
  * questions and branding the original finalize did.
  */
 
-export interface PdfQuestionsAndBranding {
-  workProductQuestions: Pick<WorkProductQuestion, 'questionId' | 'text' | 'phase'>[];
-  branding?: Pick<Branding, 'appName' | 'logoUrl' | 'primaryColor'>;
-}
+export type PdfQuestionsAndBranding = Required<Pick<PdfRenderPayload, 'workProductQuestions'>> &
+  Pick<PdfRenderPayload, 'branding'>;
 
 /**
  * Coerce a Firestore value to a real `Date`. Date fields are typed `Date` but
@@ -43,7 +43,7 @@ export function toDate(value: unknown): Date | undefined {
  * Finalized), falling back to now only if it is somehow unset.
  */
 export function toRendererObservation(
-  obs: Observation & { id: string },
+  obs: WithId<Observation>,
   roleDisplayName: string,
   finalizedAt?: Date,
 ): Observation {
@@ -84,7 +84,7 @@ export async function loadPdfQuestionsAndBranding(
   // questions still make it into the permanent record; an answer whose
   // question was deleted prints under the text it was written against.
   const questionType = QUESTION_TYPE_BY_OBSERVATION_TYPE[obs.type];
-  let workProductQuestions: Pick<WorkProductQuestion, 'questionId' | 'text' | 'phase'>[] = [];
+  let workProductQuestions: QuestionText[] = [];
   {
     const questionsSnap = await db
       .collection(COLLECTIONS.workProductQuestions)

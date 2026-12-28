@@ -1,6 +1,6 @@
 import { GoogleAuth } from 'google-auth-library';
 import { defineString } from 'firebase-functions/params';
-import type { Branding, Observation, Rubric, WorkProductQuestion } from '@ops/shared';
+import type { PdfRenderPayload } from '@ops/shared';
 
 /**
  * URL of the deployed pdf-renderer Cloud Run service. Configured at deploy
@@ -15,19 +15,6 @@ function getAuth(): GoogleAuth {
   return authClient;
 }
 
-export interface RenderObservationArgs {
-  observation: Observation;
-  rubric: Rubric;
-  activeComponentIds: string[];
-  /** Question bank for Work Product / Instructional Round observations, in
-   *  display order, so the renderer can pair `workProductAnswers` with their
-   *  question text. Omit for Standard observations. */
-  workProductQuestions?: Pick<WorkProductQuestion, 'questionId' | 'text' | 'phase'>[];
-  /** appSettings.branding (logoUrl/appName/primaryColor), so the archived
-   *  PDF matches the web app and email branding. Omit to render with the
-   *  packaged OPS defaults. */
-  branding?: Pick<Branding, 'appName' | 'logoUrl' | 'primaryColor'>;
-}
 
 /**
  * POST the observation payload to the pdf-renderer Cloud Run service and
@@ -35,7 +22,7 @@ export interface RenderObservationArgs {
  * account fetches an identity token for the target audience and presents
  * it as `Authorization: Bearer …`.
  */
-export async function renderObservationPdf(args: RenderObservationArgs): Promise<Buffer> {
+export async function renderObservationPdf(args: PdfRenderPayload): Promise<Buffer> {
   const targetUrl = PDF_RENDERER_URL.value();
   if (!targetUrl) {
     throw new Error('PDF_RENDERER_URL is not configured');

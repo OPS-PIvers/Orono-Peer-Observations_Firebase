@@ -1,4 +1,9 @@
-import type { ObservationPreference, ObservationSlot, ObservationWindow } from '@ops/shared';
+import type {
+  ObservationPreference,
+  ObservationSlot,
+  ObservationWindow,
+  WithId,
+} from '@ops/shared';
 import { toDate } from './slotTime';
 
 /**
@@ -21,8 +26,8 @@ import { toDate } from './slotTime';
  * pulls in Admin SDK-adjacent code not meant for the browser bundle.
  */
 
-export type PreferenceDoc = ObservationPreference & { id: string };
-export type SlotDoc = ObservationSlot & { id: string };
+export type PreferenceDoc = WithId<ObservationPreference>;
+export type SlotDoc = WithId<ObservationSlot>;
 
 export interface AutoAssignProposal {
   prefId: string;
