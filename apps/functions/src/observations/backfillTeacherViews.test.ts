@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import type { Firestore } from 'firebase-admin/firestore';
 
 process.env['FIREBASE_CONFIG'] = JSON.stringify({ projectId: 'test' });
 process.env['GCLOUD_PROJECT'] = 'test';
@@ -80,7 +81,12 @@ function fakeDb(opts: {
       }
     },
   };
-  return { db: db as never, views, marker: () => marker, maxConcurrent: () => maxConcurrent };
+  return {
+    db: db as unknown as Firestore,
+    views,
+    marker: () => marker,
+    maxConcurrent: () => maxConcurrent,
+  };
 }
 
 const draft = (extra: Record<string, unknown> = {}) => ({

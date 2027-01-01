@@ -9,6 +9,7 @@ import {
   COLLECTIONS,
   isObservationDocId,
   type Observation,
+  observation as observationSchema,
 } from '@ops/shared';
 import {
   DRIVE_SECRETS,
@@ -21,6 +22,7 @@ import {
   withdrawObservedFolderAccess,
 } from '../lib/drive.js';
 import { callerObservationAccess } from '../lib/observationAccess.js';
+import { storedDoc } from '../lib/storedDoc.js';
 
 if (getApps().length === 0) initializeApp();
 
@@ -107,7 +109,7 @@ export const uploadEvidenceFile = onCall(
     const obsSnap = await obsRef.get();
     if (!obsSnap.exists) throw new HttpsError('not-found', 'Observation not found');
 
-    const obs = obsSnap.data() as unknown as Observation;
+    const obs = storedDoc(observationSchema, obsSnap.data());
 
     // Owner, co-observer, or oversight. Oversight is derived from the live
     // staff doc rather than the cached ID token (tokens live ~1 hour).
@@ -141,7 +143,7 @@ export const uploadEvidenceFile = onCall(
       observationId,
       observedName: obs.observedName,
       parentFolderId: PARENT_FOLDER_ID.value(),
-      existingFolderId: obs.driveFolderId ?? null,
+      existingFolderId: obs.driveFolderId,
     });
 
     if (folderId !== obs.driveFolderId) {
@@ -151,7 +153,7 @@ export const uploadEvidenceFile = onCall(
         // Another call already repointed the observation: use its folder.
         // A folder ensureObservationFolder just replaced (trashed, or not
         // under the parent) is overwritten, never reused.
-        if (current && current !== (obs.driveFolderId ?? null)) return current;
+        if (current && current !== obs.driveFolderId) return current;
         tx.update(obsRef, {
           driveFolderId: folderId,
           lastModifiedAt: FieldValue.serverTimestamp(),

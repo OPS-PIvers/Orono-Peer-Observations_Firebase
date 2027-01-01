@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Auth } from 'firebase-admin/auth';
+import type { Firestore } from 'firebase-admin/firestore';
 
 vi.mock('firebase-admin/app', () => ({ getApps: () => [{}], initializeApp: vi.fn() }));
 vi.mock('firebase-admin/auth', () => ({ getAuth: vi.fn() }));
@@ -39,7 +41,12 @@ function setup(docs: Record<string, Record<string, unknown>>) {
   };
   const createCustomToken = vi.fn(() => Promise.resolve('custom-token'));
   const auth = { getUserByEmail: () => Promise.resolve({ uid: 'erin-uid' }), createCustomToken };
-  return { db: db as never, auth: auth as never, added, createCustomToken };
+  return {
+    db: db as unknown as Firestore,
+    auth: auth as unknown as Auth,
+    added,
+    createCustomToken,
+  };
 }
 
 const caller = (extra: Record<string, unknown> = {}) => ({ token: { email: VIEWER, ...extra } });

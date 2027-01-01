@@ -288,11 +288,13 @@ function MobileDomainCard({
             <p className="text-ops-blue-dark text-sm leading-snug font-semibold">{active.title}</p>
           </div>
 
+          {/* Keyed on storageScope too, like the desktop rows: moving to
+              another observation remounts the body so its open sections
+              don't carry over. */}
           <MobileComponentBody
-            key={active.id}
+            key={`${storageScope}:${active.id}`}
             component={active}
             mode={mode}
-            storageScope={storageScope}
           />
         </>
       ) : null}

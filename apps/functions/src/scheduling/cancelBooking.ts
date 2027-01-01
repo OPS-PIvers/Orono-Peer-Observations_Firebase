@@ -16,8 +16,10 @@ import {
   type ObservationSlot,
   type ObservationWindow,
   type Staff,
+  observationSlot as observationSlotSchema,
 } from '@ops/shared';
 import { sendTemplatedEmail } from '../lib/emailUtils.js';
+import { storedDoc } from '../lib/storedDoc.js';
 import { deleteObservationEvent } from '../calendar/lib/googleCalendar.js';
 import { recomputeBlockedSlots } from './engine/blocking.js';
 import { loadSchedulingSettings, nextWindowStatus } from './bookObservationSlot.js';
@@ -89,7 +91,7 @@ export const cancelBooking = onCall(
 
       const slotSnap = await tx.get(slotRef);
       if (!slotSnap.exists) throw new HttpsError('not-found', 'Slot not found');
-      const slot = slotSnap.data() as ObservationSlot;
+      const slot = storedDoc(observationSlotSchema, slotSnap.data());
 
       if (slot.status !== OBSERVATION_SLOT_STATUS.booked) {
         throw new HttpsError('failed-precondition', 'Slot is not currently booked');
@@ -142,8 +144,8 @@ export const cancelBooking = onCall(
 
       cancelledSlot = slot;
       cancelledWindow = window;
-      cancelledObservationId = slot.observationId ?? null;
-      cancelledStaffEmail = slot.bookedBy ?? null;
+      cancelledObservationId = slot.observationId;
+      cancelledStaffEmail = slot.bookedBy;
     });
 
     const slot = cancelledSlot as ObservationSlot | null;

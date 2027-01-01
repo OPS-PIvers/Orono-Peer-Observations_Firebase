@@ -1104,7 +1104,6 @@ export function MobileComponentBody({
 }: {
   component: RubricComponent;
   mode: RubricGridMode;
-  storageScope: string;
 }) {
   const entry = mode.kind === 'edit' ? (mode.entries[component.id] ?? EMPTY_ENTRY) : EMPTY_ENTRY;
   const notesDoc = mode.kind === 'edit' ? mode.notes[component.id] : undefined;

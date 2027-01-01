@@ -31,8 +31,8 @@ export function BrandingPage() {
   useHydratedDraft(SETTINGS_PATH, data?.branding ?? null, (branding) => {
     setAppName(branding.appName);
     setPrimaryColor(branding.primaryColor);
-    setLogoUrl(branding.logoUrl ?? null);
-    setIconUrl(branding.iconUrl ?? null);
+    setLogoUrl(branding.logoUrl);
+    setIconUrl(branding.iconUrl);
   });
 
   if (loading && !data) return <p className="text-muted-foreground">Loading branding…</p>;

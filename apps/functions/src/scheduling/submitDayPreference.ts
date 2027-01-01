@@ -7,9 +7,10 @@ import {
   OBSERVATION_WINDOW_STATUS,
   WINDOW_SUBCOLLECTIONS,
   submitDayPreferenceInput,
-  type ObservationPreference,
   type ObservationWindow,
+  observationPreference as observationPreferenceSchema,
 } from '@ops/shared';
+import { storedDoc } from '../lib/storedDoc.js';
 import { applyDayCountChange, dayHasCapacity } from './engine/bookingRules.js';
 
 if (getApps().length === 0) initializeApp();
@@ -89,9 +90,10 @@ export const submitDayPreference = onCall(
       }
 
       const prefSnap = await tx.get(prefRef);
-      const previousYMD = prefSnap.exists
-        ? (prefSnap.data() as ObservationPreference).preferredDateYMD
+      const previous = prefSnap.exists
+        ? storedDoc(observationPreferenceSchema, prefSnap.data())
         : null;
+      const previousYMD = previous?.preferredDateYMD ?? null;
 
       // Capacity check applies only to days the invitee is newly occupying.
       if (previousYMD !== ymd) {
@@ -109,12 +111,8 @@ export const submitDayPreference = onCall(
         preferredDateYMD: ymd,
         detailAnswers: input.detailAnswers,
         submittedAt: now,
-        assignedSlotId: prefSnap.exists
-          ? ((prefSnap.data() as ObservationPreference).assignedSlotId ?? null)
-          : null,
-        assignedAt: prefSnap.exists
-          ? ((prefSnap.data() as ObservationPreference).assignedAt ?? null)
-          : null,
+        assignedSlotId: previous?.assignedSlotId ?? null,
+        assignedAt: previous?.assignedAt ?? null,
       };
       tx.set(prefRef, preference);
 

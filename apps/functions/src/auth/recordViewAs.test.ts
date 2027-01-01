@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Firestore } from 'firebase-admin/firestore';
 
 vi.mock('firebase-admin/app', () => ({ getApps: () => [{}], initializeApp: vi.fn() }));
 vi.mock('firebase-admin/firestore', () => ({
@@ -30,7 +31,7 @@ function makeDb(staff: Record<string, unknown> | null) {
       },
     }),
   };
-  return { db: db as never, added };
+  return { db: db as unknown as Firestore, added };
 }
 
 const caller = (token: Record<string, unknown>) => ({

@@ -319,7 +319,7 @@ function ModuleDialog({ open, onOpenChange, mode, existing }: ModuleDialogProps)
         description: existing.description,
         color: existing.color,
         isActive: existing.isActive,
-        autoEnable: existing.autoEnable ?? null,
+        autoEnable: existing.autoEnable,
       }
     : emptyForm;
 
@@ -335,7 +335,7 @@ function ModuleDialog({ open, onOpenChange, mode, existing }: ModuleDialogProps)
       description: existing.description,
       color: existing.color,
       isActive: existing.isActive,
-      autoEnable: existing.autoEnable ?? null,
+      autoEnable: existing.autoEnable,
     });
     setError(null);
     setConfirmingDelete(false);
