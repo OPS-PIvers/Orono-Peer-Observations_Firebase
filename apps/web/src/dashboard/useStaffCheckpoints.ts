@@ -155,7 +155,7 @@ export function useStaffCheckpoints(
           finalizedWorkProduct: null,
           finalizedInstructionalRound: null,
           questions: activeQuestions,
-          appSettings: appSettings ?? null,
+          appSettings,
           openBooking,
           hasBookedSlot,
           // Same signal ActiveObservationTypesProvider derives, computed for
@@ -184,5 +184,5 @@ export function useStaffCheckpoints(
 
   const peSource = standardDraft ?? wpDraft ?? irDraft ?? finalizedStandard[0] ?? null;
 
-  return { config: config ?? null, tasks, peSource };
+  return { config, tasks, peSource };
 }

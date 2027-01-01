@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Firestore } from 'firebase-admin/firestore';
 
 vi.mock('firebase-functions/v2/https', () => ({
   HttpsError: class extends Error {
@@ -57,7 +58,7 @@ function dbWith(staff: Record<string, Record<string, unknown>>) {
       const id = path.split('/')[1] ?? '';
       return { get: () => Promise.resolve({ exists: id in staff, data: () => staff[id] }) };
     },
-  } as never;
+  } as unknown as Firestore;
 }
 
 describe('onCall wrapper', () => {

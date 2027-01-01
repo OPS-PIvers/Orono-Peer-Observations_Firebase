@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Firestore } from 'firebase-admin/firestore';
 
 process.env['FIREBASE_CONFIG'] = JSON.stringify({ projectId: 'test' });
 process.env['GCLOUD_PROJECT'] = 'test';
@@ -73,7 +74,7 @@ function fakeDb(
       },
     }),
   };
-  return { db: db as never, marker: () => marker };
+  return { db: db as unknown as Firestore, marker: () => marker };
 }
 
 beforeEach(() => {

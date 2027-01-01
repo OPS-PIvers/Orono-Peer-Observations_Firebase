@@ -10,12 +10,19 @@
 export const ALLOWED_EMAIL_DOMAIN = 'orono.k12.mn.us';
 
 /**
+ * A string that passed isCanonicalStaffEmail. Branded so the check narrows
+ * only one way: a plain `string` that fails it stays a `string` (with a bare
+ * `value is string` predicate TypeScript narrowed it to `never`).
+ */
+export type CanonicalStaffEmail = string & { readonly __brand: 'CanonicalStaffEmail' };
+
+/**
  * True when `value` is a canonical staff address: lowercase, no surrounding
  * whitespace or '/', on the district domain. Staff docs are keyed by this form, and
  * Firestore ids are case-sensitive, so anything else names a different doc
  * from the person it spells. Mirrors isCanonicalStaffEmail in firestore.rules.
  */
-export function isCanonicalStaffEmail(value: unknown): value is string {
+export function isCanonicalStaffEmail(value: unknown): value is CanonicalStaffEmail {
   return (
     typeof value === 'string' &&
     value === value.toLowerCase() &&

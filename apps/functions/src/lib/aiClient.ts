@@ -246,7 +246,7 @@ async function callClaude(
         model: model.id,
         message: err.message.slice(0, 500),
       });
-      const status: number = typeof err.status === 'number' ? err.status : 500;
+      const status = typeof err.status === 'number' ? err.status : 500;
       throw geminiHttpsError(status, err.message);
     }
     throw err;
