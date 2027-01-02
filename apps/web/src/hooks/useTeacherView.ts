@@ -59,7 +59,8 @@ function viewedOf<T extends Observation>(view: T): T {
   // Typed as required, but absent on a view read from Firestore.
   const stored: unknown = Reflect.get(view, 'lastModifiedAt');
   if (stored !== undefined) return view;
-  const updatedAt: unknown = Reflect.get(view, 'updatedAt');
+  // The view's own `updatedAt` is the same kind of stored timestamp.
+  const updatedAt = Reflect.get(view, 'updatedAt') as T['lastModifiedAt'] | undefined;
   return updatedAt === undefined ? view : { ...view, lastModifiedAt: updatedAt };
 }
 

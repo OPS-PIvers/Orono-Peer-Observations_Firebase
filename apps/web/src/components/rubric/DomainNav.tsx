@@ -8,7 +8,7 @@ function findScrollParent(el: HTMLElement | null): HTMLElement | Window {
   // `overflow-x: auto` also promotes overflow-y to `auto` per spec — and
   // the DomainNav's own horizontally-scrolling wrapper would be picked
   // up first, breaking the at-bottom check.
-  let node: HTMLElement | null = el?.parentElement ?? null;
+  let node = el?.parentElement ?? null;
   while (node) {
     const style = window.getComputedStyle(node);
     if (/(auto|scroll|overlay)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) {
@@ -105,7 +105,7 @@ export function DomainNav({
       const viewportBottom = scrollerRect?.bottom ?? window.innerHeight;
 
       let bestVisible = -1;
-      let active: string | null = firstId;
+      let active = firstId;
       for (const section of sections) {
         const rect = section.getBoundingClientRect();
         const top = Math.max(rect.top, viewportTop);

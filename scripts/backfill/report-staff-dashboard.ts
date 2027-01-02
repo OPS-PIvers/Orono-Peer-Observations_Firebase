@@ -13,7 +13,7 @@
  */
 
 import { config as loadDotenv } from 'dotenv';
-import type { DocumentData, Firestore } from 'firebase-admin/firestore';
+import type { DocumentData } from 'firebase-admin/firestore';
 import {
   APP_SETTINGS_DOC_ID,
   COLLECTIONS,
@@ -49,7 +49,7 @@ function pick(data: DocumentData, fields: readonly string[]): string {
 async function main() {
   const { target, email } = parseArgs(process.argv.slice(2));
   console.log(`[report] target=${target} email=${email} (read-only)`);
-  const db: Firestore = initFirestore(target);
+  const db = initFirestore(target);
 
   const [staff, obsSnap, viewSnap, dashConfig, settings] = await Promise.all([
     db.collection(COLLECTIONS.staff).doc(email).get(),

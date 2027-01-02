@@ -15,7 +15,9 @@ import {
   type ObservationWindow,
   type Staff,
   type RescheduleBookingResult,
+  observationSlot as observationSlotSchema,
 } from '@ops/shared';
+import { storedDoc } from '../lib/storedDoc.js';
 import { sendTemplatedEmail } from '../lib/emailUtils.js';
 import { GOOGLE_OAUTH_CLIENT_SECRET } from '../calendar/lib/googleCalendar.js';
 import { peConflicts } from './engine/timeWindows.js';
@@ -143,7 +145,7 @@ export const rescheduleBooking = onCall(
         .doc(invitee.bookedSlotId);
       const oldSlotSnap = await tx.get(oldSlotRef);
       if (!oldSlotSnap.exists) throw new HttpsError('not-found', 'Booked slot not found');
-      const oldSlot = oldSlotSnap.data() as ObservationSlot;
+      const oldSlot = storedDoc(observationSlotSchema, oldSlotSnap.data());
       if (oldSlot.status !== OBSERVATION_SLOT_STATUS.booked || oldSlot.bookedBy !== userEmail) {
         throw new HttpsError('failed-precondition', 'Your booking is no longer active');
       }
@@ -201,7 +203,7 @@ export const rescheduleBooking = onCall(
         status: OBSERVATION_SLOT_STATUS.booked,
         bookedBy: userEmail,
         bookedAt,
-        observationId: observationId ?? null,
+        observationId,
       });
 
       const invitees = window.invitees.map((inv, i) =>

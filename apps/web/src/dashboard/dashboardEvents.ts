@@ -75,11 +75,17 @@ export type ActiveQuestion = Pick<WorkProductQuestion, 'questionId' | 'type' | '
   setId?: string;
 };
 
-export function toDate(value: Date | null | undefined): Date | null {
+/**
+ * What a date field holds once read from Firestore. The shared types say
+ * `Date`, but a snapshot hands back a `Timestamp`, and older writes stored
+ * ISO strings.
+ */
+export type StoredDate = Date | { toDate: () => Date } | string | number;
+
+export function toDate(value: StoredDate | null | undefined): Date | null {
   if (!value) return null;
   if (value instanceof Date) return value;
-  const maybe = value as unknown as { toDate?: () => Date };
-  if (typeof maybe.toDate === 'function') return maybe.toDate();
+  if (typeof value === 'object') return value.toDate();
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
@@ -96,9 +102,9 @@ export function resolveObservation(ctx: DeriveContext, kind: WatchedKind): Obser
     case 'standardFinalized':
       return ctx.finalizedStandard[0] ?? null;
     case 'workProduct':
-      return ctx.finalizedWorkProduct ?? ctx.workProductDraft ?? null;
+      return ctx.finalizedWorkProduct ?? ctx.workProductDraft;
     case 'instructionalRound':
-      return ctx.finalizedInstructionalRound ?? ctx.instructionalRoundDraft ?? null;
+      return ctx.finalizedInstructionalRound ?? ctx.instructionalRoundDraft;
     case 'any':
       return (
         ctx.finalizedStandard[0] ??
@@ -106,13 +112,12 @@ export function resolveObservation(ctx: DeriveContext, kind: WatchedKind): Obser
         ctx.workProductDraft ??
         ctx.instructionalRoundDraft ??
         ctx.finalizedWorkProduct ??
-        ctx.finalizedInstructionalRound ??
-        null
+        ctx.finalizedInstructionalRound
       );
     case 'anyDraft':
       // Never falls through to a finalized observation — used by reviewDraft
       // so a new draft surfaces even when a prior cycle's obs is finalized.
-      return ctx.standardDraft ?? ctx.workProductDraft ?? ctx.instructionalRoundDraft ?? null;
+      return ctx.standardDraft ?? ctx.workProductDraft ?? ctx.instructionalRoundDraft;
     case 'anyDraftFirst':
       // Live draft of any type first (the Planning / Reflection cards belong
       // to whichever observation is in progress), else the most recent
@@ -123,8 +128,7 @@ export function resolveObservation(ctx: DeriveContext, kind: WatchedKind): Obser
         ctx.instructionalRoundDraft ??
         ctx.finalizedStandard[0] ??
         ctx.finalizedWorkProduct ??
-        ctx.finalizedInstructionalRound ??
-        null
+        ctx.finalizedInstructionalRound
       );
   }
 }

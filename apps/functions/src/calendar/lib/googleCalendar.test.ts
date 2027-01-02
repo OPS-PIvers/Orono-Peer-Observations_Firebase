@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import type { calendar_v3 } from 'googleapis';
 import type { Observation, ObservationWindow } from '@ops/shared';
 
 // Satisfy Firebase Admin/Functions initializers that run at module scope.
@@ -169,7 +170,7 @@ describe('overlapsBusy', () => {
 
 function fakeCal(insertImpl?: () => Promise<{ data: { id?: string } }>) {
   const insert = vi.fn(insertImpl ?? (() => Promise.resolve({ data: { id: 'evt-1' } })));
-  return { cal: { events: { insert } } as never, insert };
+  return { cal: { events: { insert } } as unknown as calendar_v3.Calendar, insert };
 }
 
 const baseObs = {

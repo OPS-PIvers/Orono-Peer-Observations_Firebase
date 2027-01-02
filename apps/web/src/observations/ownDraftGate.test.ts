@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { QueryFieldFilterConstraint } from 'firebase/firestore';
 
 vi.mock('firebase/firestore', () => ({
   where: (...args: unknown[]) => ({ type: 'where', args }),
@@ -7,6 +8,9 @@ vi.mock('firebase/firestore', () => ({
 }));
 
 import { ownDraftGate, withGate } from './ownDraftGate';
+
+/** The mocked `where()` returns plain objects; type one as the constraint it stands in for. */
+const filter = (f: object) => f as unknown as QueryFieldFilterConstraint;
 
 const ME = 'me@orono.k12.mn.us';
 const finalized = { type: 'where', args: ['status', '==', 'Finalized'] };
@@ -32,8 +36,8 @@ describe('ownDraftGate', () => {
   });
 
   it('wraps every filter in and() only for an or() gate', () => {
-    const scope = { type: 'where', args: ['observerEmail', '==', 'pe@orono.k12.mn.us'] } as never;
-    expect(withGate([scope], [notMe as never])).toEqual([scope, notMe]);
+    const scope = filter({ type: 'where', args: ['observerEmail', '==', 'pe@orono.k12.mn.us'] });
+    expect(withGate([scope], [filter(notMe)])).toEqual([scope, notMe]);
     expect(withGate([scope], ownDraftGate(ME))).toEqual([
       { type: 'and', filters: [scope, { type: 'or', filters: [notMe, finalized] }] },
     ]);

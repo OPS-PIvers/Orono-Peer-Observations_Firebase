@@ -22,7 +22,6 @@
  */
 
 import { config as loadDotenv } from 'dotenv';
-import type { Firestore } from 'firebase-admin/firestore';
 import { COLLECTIONS, OBSERVATION_STATUS, isCanonicalStaffEmail } from '@ops/shared';
 import { initFirestore, type ImportTarget } from '../import/firebase.js';
 
@@ -99,7 +98,7 @@ export function findBadObservedEmails(
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   console.log(`[report] target=${args.target} (read-only)`);
-  const db: Firestore = initFirestore(args.target);
+  const db = initFirestore(args.target);
 
   const [staffSnap, obsSnap] = await Promise.all([
     db.collection(COLLECTIONS.staff).get(),

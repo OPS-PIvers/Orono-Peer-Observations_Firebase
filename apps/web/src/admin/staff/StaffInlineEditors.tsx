@@ -183,7 +183,7 @@ export function ModuleAccessPill({
     { value: ADMIN_ACCESS, label: 'Admin Console Access', color: ADMIN_PILL_COLOR },
     ...modules.map((m) => {
       const cls = MODULE_COLOR_CLASSES[m.color];
-      const auto = staffMatchesAutoEnable(row, m.autoEnable ?? null);
+      const auto = staffMatchesAutoEnable(row, m.autoEnable);
       return {
         value: m.moduleId,
         label: m.displayName,
@@ -200,7 +200,7 @@ export function ModuleAccessPill({
     }
     // Rule-matched (auto) modules can't be manually removed — the rule wins.
     const mod = modules.find((m) => m.moduleId === value);
-    if (mod && staffMatchesAutoEnable(row, mod.autoEnable ?? null)) return;
+    if (mod && staffMatchesAutoEnable(row, mod.autoEnable)) return;
     const next = assignedModules.includes(value)
       ? assignedModules.filter((m) => m !== value)
       : [...assignedModules, value];

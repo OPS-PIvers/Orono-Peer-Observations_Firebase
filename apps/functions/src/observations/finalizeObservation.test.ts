@@ -527,7 +527,7 @@ describe('finalizeObservation — finalize flow', () => {
         },
       },
       data: { observationId: 'obs-1' },
-    } as never;
+    } as unknown as Partial<CallableRequest>;
     await expect(run(req)).resolves.toMatchObject({ pdfDriveFileId: 'pdf-1' });
   });
 
@@ -547,7 +547,7 @@ describe('finalizeObservation — finalize flow', () => {
         },
       },
       data: { observationId: 'obs-1' },
-    } as never;
+    } as unknown as Partial<CallableRequest>;
     await expect(run(req)).rejects.toMatchObject({ code: 'permission-denied' });
   });
 

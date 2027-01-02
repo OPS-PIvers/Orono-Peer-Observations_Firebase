@@ -219,9 +219,7 @@ export function ObservationEditorPage() {
   // silently rewrite the criteria the staff member was actually scored
   // against. Legacy finalized docs without one fall back to the live rubric.
   const rubricSnapshot =
-    observation?.status === OBSERVATION_STATUS.finalized
-      ? (observation.rubricSnapshot ?? null)
-      : null;
+    observation?.status === OBSERVATION_STATUS.finalized ? observation.rubricSnapshot : null;
 
   // Derive rubric for this observation: the frozen snapshot when finalized,
   // otherwise looked up live via the observed role slug → role doc →
